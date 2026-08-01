@@ -11,6 +11,7 @@ from app.services.analysis_service import AnalysisService
 from app.services.annotation_service import AnnotationService
 from app.services.diff_service import DiffService
 from app.services.finding_pack_service import FindingPackService
+from app.services.player_service import PlayerService
 from app.services.report_service import ReportService
 from app.services.roster_service import RosterService
 from app.services.signature_service import SignatureService
@@ -23,6 +24,7 @@ class ServiceContainer:
     analyzer: RosterAnalyzer = field(default_factory=RosterAnalyzer)
     roster_service: RosterService = field(init=False)
     analysis_service: AnalysisService = field(init=False)
+    player_service: PlayerService = field(default_factory=PlayerService)
     diff_service: DiffService = field(default_factory=DiffService)
     annotation_service: AnnotationService = field(default_factory=AnnotationService)
     signature_service: SignatureService = field(default_factory=SignatureService)

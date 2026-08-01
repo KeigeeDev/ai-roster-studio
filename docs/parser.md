@@ -2,7 +2,7 @@
 
 ## Principle
 
-**Never assume the ROS format.** Every field start as a hypothesis with a
+**Never assume the ROS format.** Every field starts as a hypothesis with a
 confidence score. Confirmed layouts move into `docs/known_offsets.md`.
 
 ## Pipeline
@@ -17,6 +17,7 @@ confidence score. Confirmed layouts move into `docs/known_offsets.md`.
    - `StructureDetector` (repeated block sizes / interior windows)
    - Coarse unknown regions
 3. Emit `AnalysisReport`
+4. **Phase 3:** `PlayerParser` / `PlayerService` map confirmed tables → `Player`
 
 ## Structure detector
 
@@ -26,16 +27,24 @@ Uses candidate record sizes `(8..256)` over a scan window and scores:
 - first-byte diversity (all-identical → padding-like)
 
 Names such as `PossiblePlayerTable_64x120` are **labels for humans**, not truth.
+Confirmed player tables are declared in `app/parser/construct_defs.py`.
 
 ## String extractor
 
 - ASCII runs of printable length ≥ 4
 - UTF-16 LE/BE printable runs ≥ 4 code units
 
-## Construct
+## Construct (Phase 3)
 
-`construct` is a declared dependency for Phase 3+ declarative structs once
-offsets are confirmed. Phase 1 stays heuristic / imperative.
+Confirmed profile **`synthetic_v1`**:
+
+- Layout constants: `app/parser/layouts/synthetic_v1.py`
+- Structs: `PlayerRecord`, `PlayerTable`, `SyntheticHeader` in `construct_defs.py`
+- Mapping: `PlayerParser` → Pydantic `Player` (`index`, `last_name`, `ratings.overall`,
+  `height` inches from `height_ft`, `raw_offset` / `raw_length`)
+
+Unknown layouts raise `UnknownLayoutError` — real-game schemas require documented
+offsets before new construct defs are added.
 
 ## Testing
 
@@ -45,7 +54,7 @@ Synthetic fixtures from `scripts/generate_fixtures.py` embed:
 - null region
 - int/float blocks
 - ASCII / UTF-16 strings
-- 120 × 64-byte repeated records
+- 120 × 64-byte player records (declaratively parsed)
 - pointer-like u32s
 
 Real `.ROS` files from the game must not be committed.

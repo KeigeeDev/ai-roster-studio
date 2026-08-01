@@ -29,6 +29,7 @@ from app.gui.commands.registry import (
     CMD_EXPORT,
     CMD_EXPORT_ANNOTATIONS,
     CMD_EXPORT_PACK,
+    CMD_EXPORT_PLAYERS,
     CMD_GENERATE_REPORT,
     CMD_IMPORT_ANNOTATIONS,
     CMD_IMPORT_PACK,
@@ -36,6 +37,7 @@ from app.gui.commands.registry import (
     CMD_LOAD_PATTERNS,
     CMD_OPEN,
     CMD_OPEN_SECONDARY,
+    CMD_PARSE_PLAYERS,
     CMD_RUN_AI,
     CMD_SCAN_SIGNATURES,
     CMD_SEARCH,
@@ -143,6 +145,7 @@ class MainWindow(QMainWindow):
         actions = [
             ("Open", self.open_roster, "Ctrl+O"),
             ("Analyze", self.analyze_roster, "Ctrl+Shift+A"),
+            ("Players", self.parse_players, "Ctrl+Shift+Y"),
             ("Compare", self.compare_rosters, "Ctrl+D"),
             ("Bookmark", self.add_bookmark, "Ctrl+B"),
             ("Signatures", self.scan_signatures, None),
@@ -169,6 +172,7 @@ class MainWindow(QMainWindow):
         self._rebuild_recent_menu()
         file_menu.addSeparator()
         file_menu.addAction("Export Analysis…", self.export_analysis)
+        file_menu.addAction("Export Players JSON…", self.export_players)
         file_menu.addAction("Export Annotations…", self.export_annotations)
         file_menu.addAction("Import Annotations…", self.import_annotations)
         file_menu.addAction("Export Finding Pack…", self.export_finding_pack)
@@ -178,6 +182,7 @@ class MainWindow(QMainWindow):
 
         tools = self.menuBar().addMenu("&Tools")
         tools.addAction("Analyze", self.analyze_roster)
+        tools.addAction("Parse Players", self.parse_players, "Ctrl+Shift+Y")
         tools.addAction("Compare", self.compare_rosters)
         tools.addAction("Command Palette…", self.show_command_palette, "Ctrl+Shift+P")
         tools.addAction("Search Everywhere…", self.focus_search, "Ctrl+F")
@@ -291,6 +296,66 @@ class MainWindow(QMainWindow):
             f"{len(report.strings)} strings, {len(matches)} signatures",
             6000,
         )
+        # Opportunistic player parse when a confirmed layout matches.
+        self.parse_players(silent=True)
+
+    def parse_players(self, *_args: object, silent: bool = False) -> None:
+        roster = self.container.roster_service.current
+        if roster is None:
+            if not silent:
+                QMessageBox.information(self, "Parse Players", "Open a roster first.")
+            return
+        result = self.container.player_service.try_parse(roster)
+        if result is None:
+            if not silent:
+                QMessageBox.information(
+                    self,
+                    "Parse Players",
+                    "No confirmed player layout matched this file.\n"
+                    "Phase 3 supports synthetic_v1 fixtures; real-game layouts "
+                    "require validated offsets in docs/known_offsets.md.",
+                )
+            return
+        sample = ", ".join(
+            f"{p.index}:{p.last_name}({p.ratings.overall if p.ratings else '?'})"
+            for p in result.players[:5]
+        )
+        msg = (
+            f"Parsed {result.record_count} players "
+            f"({result.profile} @ 0x{result.table_offset:X}, "
+            f"rec={result.record_size})"
+        )
+        self.statusBar().showMessage(msg, 8000)
+        if not silent:
+            QMessageBox.information(
+                self,
+                "Parse Players",
+                f"{msg}\n\nSample: {sample}",
+            )
+
+    def export_players(self) -> None:
+        roster = self.container.roster_service.current
+        if roster is None:
+            QMessageBox.information(self, "Export Players", "Open a roster first.")
+            return
+        result = roster.player_parse or self.container.player_service.try_parse(roster)
+        if result is None:
+            QMessageBox.information(
+                self,
+                "Export Players",
+                "No parsed players available for this roster.",
+            )
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            "Export Players JSON",
+            "players.json",
+            "JSON (*.json)",
+        )
+        if not path:
+            return
+        out = self.container.report_service.export_players(result, path)
+        self.statusBar().showMessage(f"Exported players → {out}", 5000)
 
     def compare_rosters(self) -> None:
         a = self.container.roster_service.current
@@ -552,6 +617,8 @@ class MainWindow(QMainWindow):
             CMD_OPEN: self.open_roster,
             CMD_OPEN_SECONDARY: self.open_secondary,
             CMD_ANALYZE: self.analyze_roster,
+            CMD_PARSE_PLAYERS: self.parse_players,
+            CMD_EXPORT_PLAYERS: self.export_players,
             CMD_COMPARE: self.compare_rosters,
             CMD_BOOKMARK: self.add_bookmark,
             CMD_LINK_ANNOTATIONS: self.link_annotations,

@@ -10,6 +10,7 @@ from pathlib import Path
 from app.models.analysis import AnalysisReport
 from app.models.annotations import Annotation
 from app.models.diff import DiffReport
+from app.models.player_parse import PlayerParseResult
 
 
 class ReportService:
@@ -38,6 +39,15 @@ class ReportService:
             out.write_text(self.to_html(report, annotations=annotations or []), encoding="utf-8")
         else:
             raise ValueError(f"Unsupported report format: {fmt}")
+        return out
+
+    def export_players(self, result: PlayerParseResult, path: str | Path) -> Path:
+        """Export a player parse result as JSON (read-only dump)."""
+        out = Path(path)
+        out.write_text(
+            json.dumps(result.model_dump(mode="json"), indent=2),
+            encoding="utf-8",
+        )
         return out
 
     def export_diff(self, diff: DiffReport, path: str | Path) -> Path:

@@ -1,7 +1,9 @@
 """Generate synthetic .ROS-like fixtures for regression tests.
 
 Real NBA 2K14 roster bytes are proprietary; tests use crafted binaries that
-exercise scanners without redistributing game assets.
+exercise scanners and the Phase 3 player parser without redistributing game
+assets. Layout constants live in ``app.parser.layouts.synthetic_v1`` so the
+fixture builder and declarative parser cannot drift.
 """
 
 from __future__ import annotations
@@ -9,67 +11,76 @@ from __future__ import annotations
 import struct
 from pathlib import Path
 
+from app.parser.layouts.synthetic_v1 import (
+    FLOAT_COUNT,
+    HEADER_SIZE,
+    INT_COUNT,
+    MAGIC,
+    MARKER_2K14,
+    MARKER_ROSTER,
+    NAME_ENTRIES,
+    NAME_SLOT_SIZE,
+    NULL_PAD_SIZE,
+    PLAYER_COUNT,
+    PLAYER_RECORD_SIZE,
+    POINTER_VALUES,
+    REC_HEIGHT_FT,
+    REC_INDEX,
+    REC_NAME,
+    REC_OVERALL,
+    TRAILER_SIZE,
+    UTF16_MARKER,
+    VERSION_DWORD,
+    synthetic_v1_layout,
+)
+
 
 def build_synthetic_roster(*, seed: int = 14) -> bytes:
     """Build a deterministic fake roster with header, strings, and tables."""
+    layout = synthetic_v1_layout()
     parts: list[bytes] = []
 
-    # Header-ish preamble with magic-ish tokens
-    header = bytearray(256)
-    header[0:4] = b"ROS\x00"
-    header[4:8] = struct.pack("<I", 0x00020014)  # fake version marker
-    header[16:20] = b"2K14"
-    header[32:48] = b"NBA2K14_ROSTER\x00"
+    header = bytearray(HEADER_SIZE)
+    header[0:4] = MAGIC
+    header[4:8] = struct.pack("<I", VERSION_DWORD)
+    header[16:20] = MARKER_2K14
+    header[32 : 32 + len(MARKER_ROSTER)] = MARKER_ROSTER
     parts.append(bytes(header))
 
-    # Null padding region
-    parts.append(b"\x00" * 128)
+    parts.append(b"\x00" * NULL_PAD_SIZE)
 
-    # Integer-like attribute block
-    ints = b"".join(struct.pack("<I", (i * 7 + seed) % 100) for i in range(256))
+    ints = b"".join(struct.pack("<I", (i * 7 + seed) % 100) for i in range(INT_COUNT))
     parts.append(ints)
 
-    # Float-like region (pad to keep following ASCII names cleanly separated)
-    floats = b"".join(struct.pack("<f", (i % 50) * 0.25) for i in range(128))
+    floats = b"".join(struct.pack("<f", (i % 50) * 0.25) for i in range(FLOAT_COUNT))
     parts.append(floats)
-    parts.append(b"\x00" * 16)
+    parts.append(b"\x00" * layout.float_pad_size)
 
-    # ASCII name table
-    names = [
-        b"LeBron James\x00",
-        b"Stephen Curry\x00",
-        b"Kevin Durant\x00",
-        b"Lakers\x00",
-        b"Warriors\x00",
-        b"PLAYER_TABLE\x00",
-        b"TEAM_TABLE\x00",
-    ]
-    name_blob = b"".join(n.ljust(32, b"\x00") for n in names)
+    name_blob = b"".join(n.ljust(NAME_SLOT_SIZE, b"\x00") for n in NAME_ENTRIES)
     parts.append(name_blob)
 
-    # UTF-16-LE string
-    parts.append("Cyberface".encode("utf-16-le") + b"\x00\x00")
+    parts.append(UTF16_MARKER.encode("utf-16-le") + b"\x00\x00")
 
-    # Repeated 64-byte "player" records
     records = bytearray()
-    for i in range(120):
-        rec = bytearray(64)
-        struct.pack_into("<I", rec, 0, i)
-        struct.pack_into("<H", rec, 4, 70 + (i % 30))  # overall-ish
+    for i in range(PLAYER_COUNT):
+        rec = bytearray(PLAYER_RECORD_SIZE)
+        struct.pack_into("<I", rec, REC_INDEX, i)
+        struct.pack_into("<H", rec, REC_OVERALL, 70 + (i % 30))
         name = f"Player{i:03d}".encode("ascii")
-        rec[8 : 8 + len(name)] = name
-        struct.pack_into("<f", rec, 40, 6.5 + (i % 10) * 0.1)
+        rec[REC_NAME : REC_NAME + len(name)] = name
+        struct.pack_into("<f", rec, REC_HEIGHT_FT, 6.5 + (i % 10) * 0.1)
         records.extend(rec)
     parts.append(bytes(records))
 
-    # Pointer-like values referencing earlier offsets
-    parts.append(struct.pack("<IIII", 16, 256, 400, 512))
+    parts.append(struct.pack("<IIII", *POINTER_VALUES))
 
-    # Trailing unknown entropy-ish data
-    trail = bytes((i * seed) % 256 for i in range(512))
+    trail = bytes((i * seed) % 256 for i in range(TRAILER_SIZE))
     parts.append(trail)
 
-    return b"".join(parts)
+    data = b"".join(parts)
+    assert len(data) == layout.total_size, f"{len(data)} != {layout.total_size}"
+    assert layout.player_table_offset == sum(len(p) for p in parts[:-3])
+    return data
 
 
 def write_samples(directory: Path) -> tuple[Path, Path]:

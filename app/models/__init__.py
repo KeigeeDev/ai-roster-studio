@@ -50,6 +50,7 @@ from app.models.entities import (
 )
 from app.models.finding_pack import FindingPack
 from app.models.patterns import BytePattern, FieldHint, PatternSet
+from app.models.player_parse import PlayerParseResult
 from app.models.roster_file import RosterFile
 
 __all__ = [
@@ -82,6 +83,7 @@ __all__ = [
     "PatternSet",
     "Playbook",
     "Player",
+    "PlayerParseResult",
     "PointerCandidate",
     "Portrait",
     "Potential",
