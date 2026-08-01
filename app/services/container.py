@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from app.ai.registry import AIProviderRegistry
+from app.marketplace.service import MarketplaceService
 from app.parser.analyzer import RosterAnalyzer
 from app.plugins.manager import PluginManager
 from app.services.ai_edit_service import AIEditService
@@ -21,7 +22,7 @@ from app.services.signature_service import SignatureService
 
 @dataclass
 class ServiceContainer:
-    """Composition root — wires parser, services, AI, plugins."""
+    """Composition root — wires parser, services, AI, plugins, marketplace."""
 
     analyzer: RosterAnalyzer = field(default_factory=RosterAnalyzer)
     roster_service: RosterService = field(init=False)
@@ -29,6 +30,7 @@ class ServiceContainer:
     player_service: PlayerService = field(default_factory=PlayerService)
     edit_service: EditService = field(init=False)
     ai_edit_service: AIEditService = field(init=False)
+    marketplace_service: MarketplaceService = field(init=False)
     diff_service: DiffService = field(default_factory=DiffService)
     annotation_service: AnnotationService = field(default_factory=AnnotationService)
     signature_service: SignatureService = field(default_factory=SignatureService)
@@ -47,3 +49,4 @@ class ServiceContainer:
             self.edit_service,
             self.player_service,
         )
+        self.marketplace_service = MarketplaceService(self.plugin_manager)

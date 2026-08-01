@@ -1,0 +1,75 @@
+plugins:
+  - id: editor.cyberface
+    name: Cyberface Editor
+    version: "0.1.0"
+    description: >
+      Stub editor for cyberface / face-scan ids. Awaiting confirmed offsets in
+      docs/known_offsets.md before binary writes are enabled.
+    author: NBA 2K14 Roster Studio
+    category: cyberface_editor
+    tags: [cyberface, face, editor]
+    module: app.marketplace.bundles.cyberface
+    permissions: [read_roster, propose_edits]
+    requires_confirmed_layout: true
+
+  - id: editor.shoes
+    name: Shoes Editor
+    version: "0.1.0"
+    description: >
+      Stub editor for shoe model / colorway references. No proprietary offsets
+      invented — install to reserve the command palette slot.
+    author: NBA 2K14 Roster Studio
+    category: shoe_editor
+    tags: [shoes, apparel, editor]
+    module: app.marketplace.bundles.shoes
+    permissions: [read_roster]
+    requires_confirmed_layout: true
+
+  - id: editor.portraits
+    name: Portraits Editor
+    version: "0.1.0"
+    description: >
+      Stub editor for portrait / headshot asset references.
+    author: NBA 2K14 Roster Studio
+    category: portrait_editor
+    tags: [portrait, media, editor]
+    module: app.marketplace.bundles.portraits
+    permissions: [read_roster]
+    requires_confirmed_layout: true
+
+  - id: editor.draft
+    name: Draft Class Editor
+    version: "0.1.0"
+    description: >
+      Stub editor for draft-class player slots and prospects.
+    author: NBA 2K14 Roster Studio
+    category: draft_editor
+    tags: [draft, prospects, editor]
+    module: app.marketplace.bundles.draft
+    permissions: [read_roster]
+    requires_confirmed_layout: true
+
+  - id: editor.jersey
+    name: Jersey Editor
+    version: "0.1.0"
+    description: >
+      Stub editor for jersey numbers and team kit references.
+    author: NBA 2K14 Roster Studio
+    category: jersey_editor
+    tags: [jersey, kit, editor]
+    module: app.marketplace.bundles.jersey
+    permissions: [read_roster]
+    requires_confirmed_layout: true
+
+  - id: editor.coach
+    name: Coach Editor
+    version: "0.1.0"
+    description: >
+      Stub editor for coach records. Teams/Coaches parsers remain placeholders
+      until confirmed layouts land.
+    author: NBA 2K14 Roster Studio
+    category: coach_editor
+    tags: [coach, staff, editor]
+    module: app.marketplace.bundles.coach
+    permissions: [read_roster]
+    requires_confirmed_layout: true

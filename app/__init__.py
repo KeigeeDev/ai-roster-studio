@@ -2,6 +2,6 @@
 
 from __future__ import annotations
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 __app_name__ = "NBA 2K14 Roster Studio"
-__phase__ = "Phase 6 — AI Editing"
+__phase__ = "Phase 7 — Plugin Marketplace"

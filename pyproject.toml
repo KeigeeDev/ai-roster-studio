@@ -1,7 +1,7 @@
 [project]
 name = "nba2k14-roster-studio"
-version = "0.6.0"
-description = "Professional roster editing application for NBA 2K14 — Phase 6: AI Editing"
+version = "0.7.0"
+description = "Professional roster editing application for NBA 2K14 — Phase 7: Plugin Marketplace"
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.13,<3.14"
@@ -48,6 +48,7 @@ packages = ["app"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "app/patterns/builtin_ros_hints.yaml" = "app/patterns/builtin_ros_hints.yaml"
+"app/marketplace/catalog/builtin.yaml" = "app/marketplace/catalog/builtin.yaml"
 
 [tool.ruff]
 target-version = "py313"
