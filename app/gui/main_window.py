@@ -1,0 +1,432 @@
+"""Main application window — Roster Inspector shell."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QAction, QColor, QKeySequence
+from PySide6.QtWidgets import (
+    QDockWidget,
+    QFileDialog,
+    QInputDialog,
+    QLabel,
+    QMainWindow,
+    QMessageBox,
+    QStatusBar,
+    QTabWidget,
+    QToolBar,
+    QVBoxLayout,
+    QWidget,
+)
+
+from app import __app_name__, __phase__, __version__
+from app.gui.commands.registry import (
+    CMD_ANALYZE,
+    CMD_BOOKMARK,
+    CMD_COMPARE,
+    CMD_EXPORT,
+    CMD_EXPORT_ANNOTATIONS,
+    CMD_GENERATE_REPORT,
+    CMD_OPEN,
+    CMD_OPEN_SECONDARY,
+    CMD_RUN_AI,
+    CMD_SEARCH,
+    default_commands,
+)
+from app.gui.dialogs.annotation_dialogs import BookmarkDialog, FieldGuessDialog
+from app.gui.docks.ai_dock import AIDock
+from app.gui.docks.analysis_dock import AnalysisDock
+from app.gui.docks.bookmarks_dock import BookmarksDock
+from app.gui.docks.strings_dock import StringsDock
+from app.gui.docks.structures_dock import StructuresDock
+from app.gui.widgets.command_palette import CommandPalette
+from app.gui.widgets.diff_viewer import DiffViewer
+from app.gui.widgets.hex_viewer import HexViewer
+from app.gui.widgets.search_bar import SearchBar
+from app.plugins.base import PluginContext
+from app.services.container import ServiceContainer
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, container: ServiceContainer) -> None:
+        super().__init__()
+        self.container = container
+        self._current_offset = 0
+        self.setWindowTitle(f"{__app_name__} — {__phase__} v{__version__}")
+        self.resize(1400, 900)
+
+        self._init_central()
+        self._init_docks()
+        self._init_ribbon()
+        self._init_menus()
+        self._init_status()
+        self._init_shortcuts()
+        self._load_plugins()
+
+    # ------------------------------------------------------------------ UI
+
+    def _init_central(self) -> None:
+        self.tabs = QTabWidget()
+        inspector = QWidget()
+        layout = QVBoxLayout(inspector)
+        self.search_bar = SearchBar()
+        self.hex_viewer = HexViewer()
+        layout.addWidget(self.search_bar)
+        layout.addWidget(self.hex_viewer, 1)
+        self.tabs.addTab(inspector, "Inspector")
+
+        self.diff_viewer = DiffViewer()
+        self.tabs.addTab(self.diff_viewer, "Diff")
+
+        self.setCentralWidget(self.tabs)
+
+        self.hex_viewer.offsetActivated.connect(self._on_offset)
+        self.hex_viewer.selectionChanged.connect(self._on_selection)
+        self.search_bar.jumpRequested.connect(self.hex_viewer.jump_to)
+        self.diff_viewer.jumpRequested.connect(self._jump_from_diff)
+
+    def _init_docks(self) -> None:
+        self.analysis_dock_w = AnalysisDock()
+        self.structures_dock_w = StructuresDock()
+        self.strings_dock_w = StringsDock()
+        self.bookmarks_dock_w = BookmarksDock()
+        self.ai_dock_w = AIDock(self.container.ai_registry)
+
+        for title, widget, area in (
+            ("Analysis", self.analysis_dock_w, Qt.DockWidgetArea.RightDockWidgetArea),
+            ("Structures", self.structures_dock_w, Qt.DockWidgetArea.RightDockWidgetArea),
+            ("Strings", self.strings_dock_w, Qt.DockWidgetArea.BottomDockWidgetArea),
+            ("Bookmarks", self.bookmarks_dock_w, Qt.DockWidgetArea.LeftDockWidgetArea),
+            ("AI Assistant", self.ai_dock_w, Qt.DockWidgetArea.LeftDockWidgetArea),
+        ):
+            dock = QDockWidget(title, self)
+            dock.setObjectName(f"dock_{title.lower().replace(' ', '_')}")
+            dock.setWidget(widget)
+            dock.setFeatures(
+                QDockWidget.DockWidgetFeature.DockWidgetMovable
+                | QDockWidget.DockWidgetFeature.DockWidgetFloatable
+                | QDockWidget.DockWidgetFeature.DockWidgetClosable
+            )
+            self.addDockWidget(area, dock)
+
+        for w in (
+            self.analysis_dock_w,
+            self.structures_dock_w,
+            self.strings_dock_w,
+            self.bookmarks_dock_w,
+        ):
+            w.jumpRequested.connect(self.hex_viewer.jump_to)
+
+    def _init_ribbon(self) -> None:
+        """Ribbon-style toolbar groups for primary actions."""
+        ribbon = QToolBar("Ribbon")
+        ribbon.setMovable(False)
+        ribbon.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+        self.addToolBar(Qt.ToolBarArea.TopToolBarArea, ribbon)
+
+        actions = [
+            ("Open", self.open_roster, "Ctrl+O"),
+            ("Analyze", self.analyze_roster, "Ctrl+Shift+A"),
+            ("Compare", self.compare_rosters, "Ctrl+D"),
+            ("Bookmark", self.add_bookmark, "Ctrl+B"),
+            ("Export", self.export_analysis, "Ctrl+E"),
+            ("Run AI", self.run_ai, "Ctrl+Shift+I"),
+            ("Report", self.export_analysis, None),
+            ("Field Guess", self.add_field_guess, None),
+        ]
+        for title, slot, shortcut in actions:
+            act = QAction(title, self)
+            if shortcut:
+                act.setShortcut(QKeySequence(shortcut))
+            act.triggered.connect(slot)
+            ribbon.addAction(act)
+            if title in {"Compare", "Export"}:
+                ribbon.addSeparator()
+
+    def _init_menus(self) -> None:
+        file_menu = self.menuBar().addMenu("&File")
+        file_menu.addAction("Open Roster…", self.open_roster, QKeySequence.StandardKey.Open)
+        file_menu.addAction("Open Roster B (Diff)…", self.open_secondary)
+        file_menu.addSeparator()
+        self.recent_menu = file_menu.addMenu("Recent Files")
+        self._rebuild_recent_menu()
+        file_menu.addSeparator()
+        file_menu.addAction("Export Analysis…", self.export_analysis)
+        file_menu.addAction("Export Annotations…", self.export_annotations)
+        file_menu.addSeparator()
+        file_menu.addAction("Exit", self.close)
+
+        tools = self.menuBar().addMenu("&Tools")
+        tools.addAction("Analyze", self.analyze_roster)
+        tools.addAction("Compare", self.compare_rosters)
+        tools.addAction("Command Palette…", self.show_command_palette, "Ctrl+Shift+P")
+        tools.addAction("Search Everywhere…", self.focus_search, "Ctrl+F")
+
+        re_menu = self.menuBar().addMenu("&Reverse Eng")
+        re_menu.addAction("Bookmark…", self.add_bookmark)
+        re_menu.addAction("Field Guess…", self.add_field_guess)
+        re_menu.addAction("Add Note…", self.add_note)
+
+        help_menu = self.menuBar().addMenu("&Help")
+        help_menu.addAction("About", self.show_about)
+
+    def _init_status(self) -> None:
+        sb = QStatusBar()
+        self.setStatusBar(sb)
+        self.status_file = QLabel("No file")
+        self.status_offset = QLabel("Offset: —")
+        self.status_phase = QLabel(__phase__)
+        sb.addWidget(self.status_file, 1)
+        sb.addPermanentWidget(self.status_offset)
+        sb.addPermanentWidget(self.status_phase)
+
+    def _init_shortcuts(self) -> None:
+        palette = QAction(self)
+        palette.setShortcut(QKeySequence("Ctrl+Shift+P"))
+        palette.triggered.connect(self.show_command_palette)
+        self.addAction(palette)
+
+    def _load_plugins(self) -> None:
+        self.container.plugin_manager.discover_builtin()
+        ctx = PluginContext(services=self.container)
+        self.container.plugin_manager.activate_all(ctx)
+
+    # -------------------------------------------------------------- actions
+
+    def _rebuild_recent_menu(self) -> None:
+        self.recent_menu.clear()
+        for path in self.container.roster_service.recent.list():
+            self.recent_menu.addAction(path, lambda p=path: self._open_path(p))
+
+    def open_roster(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Open ROS Roster",
+            "",
+            "Roster Files (*.ros *.ROS);;All Files (*)",
+        )
+        if path:
+            self._open_path(path)
+
+    def open_secondary(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Open Roster B",
+            "",
+            "Roster Files (*.ros *.ROS);;All Files (*)",
+        )
+        if path:
+            self.container.roster_service.open_secondary(path)
+            self.statusBar().showMessage(f"Loaded roster B: {path}", 5000)
+            self._rebuild_recent_menu()
+
+    def _open_path(self, path: str) -> None:
+        try:
+            roster = self.container.roster_service.open(path)
+        except OSError as exc:
+            QMessageBox.critical(self, "Open failed", str(exc))
+            return
+        self.hex_viewer.set_data(roster.data)
+        self.search_bar.set_data(roster.data)
+        self.status_file.setText(f"{roster.name} ({roster.size} bytes)")
+        self.statusBar().showMessage(f"Opened {path}", 4000)
+        self._rebuild_recent_menu()
+        self.container.annotation_service.clear()
+        self._refresh_bookmarks()
+        # Auto-analyze on open for inspector UX.
+        self.analyze_roster()
+
+    def analyze_roster(self) -> None:
+        roster = self.container.roster_service.current
+        if roster is None:
+            QMessageBox.information(self, "Analyze", "Open a roster first.")
+            return
+        self.statusBar().showMessage("Analyzing…")
+        report = self.container.analysis_service.analyze(roster)
+        self.analysis_dock_w.set_report(report)
+        self.structures_dock_w.set_structures(report.structures)
+        self.strings_dock_w.set_strings(report.strings)
+        self.ai_dock_w.set_context(
+            {
+                "file": report.file_info.model_dump(mode="json"),
+                "statistics": report.statistics,
+                "structures": report.structure_summary()[:20],
+                "string_sample": [s.model_dump() for s in report.strings[:30]],
+            }
+        )
+        self.statusBar().showMessage(
+            f"Analysis complete — {len(report.structures)} structures, "
+            f"{len(report.strings)} strings",
+            6000,
+        )
+
+    def compare_rosters(self) -> None:
+        a = self.container.roster_service.current
+        b = self.container.roster_service.secondary
+        if a is None:
+            self.open_roster()
+            a = self.container.roster_service.current
+        if b is None:
+            self.open_secondary()
+            b = self.container.roster_service.secondary
+        if a is None or b is None:
+            return
+        report = self.container.diff_service.compare(a, b)
+        self.diff_viewer.set_report(report)
+        self.tabs.setCurrentWidget(self.diff_viewer)
+        # Highlight changed regions lightly in hex view (first hunks).
+        highlights = [
+            (h.offset, min(h.length, 64), QColor(194, 122, 0, 80))
+            for h in report.hunks[:50]
+            if h.kind.value == "changed"
+        ]
+        self.hex_viewer.set_highlights(highlights)
+        self.statusBar().showMessage(
+            f"Diff: changed={report.changed_bytes} similarity={report.similarity:.2%}",
+            7000,
+        )
+
+    def add_bookmark(self) -> None:
+        dlg = BookmarkDialog(self._current_offset, self)
+        if dlg.exec():
+            offset, length, title = dlg.values()
+            self.container.annotation_service.add_bookmark(offset, title, length=length)
+            self._refresh_bookmarks()
+
+    def add_field_guess(self) -> None:
+        dlg = FieldGuessDialog(self._current_offset, self)
+        if dlg.exec():
+            self.container.annotation_service.add_field_guess(
+                dlg.offset_spin.value(),
+                dlg.type_box.currentText(),
+                length=dlg.length_spin.value(),
+                confidence=dlg.conf.value(),
+                title=dlg.notes.toPlainText()[:80],
+            )
+            self._refresh_bookmarks()
+
+    def add_note(self) -> None:
+        text, ok = QInputDialog.getMultiLineText(
+            self, "Add Note", f"Note at 0x{self._current_offset:X}:"
+        )
+        if ok and text.strip():
+            self.container.annotation_service.add_note(self._current_offset, text.strip())
+            self._refresh_bookmarks()
+
+    def _refresh_bookmarks(self) -> None:
+        anns = self.container.annotation_service.all()
+        self.bookmarks_dock_w.set_annotations(anns)
+        bm = {a.offset: a.title for a in anns}
+        self.hex_viewer.set_bookmarks(bm)
+
+    def export_analysis(self) -> None:
+        roster = self.container.roster_service.current
+        if roster is None or roster.analysis is None:
+            QMessageBox.information(self, "Export", "Analyze a roster first.")
+            return
+        path, selected = QFileDialog.getSaveFileName(
+            self,
+            "Export Analysis",
+            "analysis_report.md",
+            "Markdown (*.md);;JSON (*.json);;CSV (*.csv);;HTML (*.html)",
+        )
+        if not path:
+            return
+        fmt = "md"
+        if selected.startswith("JSON"):
+            fmt = "json"
+        elif selected.startswith("CSV"):
+            fmt = "csv"
+        elif selected.startswith("HTML"):
+            fmt = "html"
+        out = Path(path)
+        if out.suffix == "":
+            out = out.with_suffix(f".{fmt if fmt != 'md' else 'md'}")
+        self.container.report_service.export(
+            roster.analysis,
+            out,
+            annotations=self.container.annotation_service.all(),
+            fmt=fmt,
+        )
+        self.statusBar().showMessage(f"Exported {out}", 5000)
+
+    def export_annotations(self) -> None:
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Export Annotations", "annotations.json", "JSON (*.json)"
+        )
+        if path:
+            self.container.annotation_service.export_json(path)
+            self.statusBar().showMessage(f"Annotations saved to {path}", 4000)
+
+    def run_ai(self) -> None:
+        # Focus AI dock and trigger with default prompt if empty.
+        if not self.ai_dock_w.prompt.toPlainText().strip():
+            self.ai_dock_w.prompt.setPlainText("Analyze this roster. Detect likely tables.")
+        self.ai_dock_w._run()
+
+    def focus_search(self) -> None:
+        self.tabs.setCurrentIndex(0)
+        self.search_bar.query.setFocus()
+
+    def show_command_palette(self) -> None:
+        cmds = default_commands()
+        for c in self.container.plugin_manager.all_commands():
+            from app.gui.widgets.command_palette import Command
+
+            cmds.append(Command(c["id"], c["title"], c.get("shortcut", "")))
+        palette = CommandPalette(cmds, self)
+        palette.commandChosen.connect(self._dispatch_command)
+        # Center over main window
+        geo = self.geometry()
+        palette.move(geo.center() - palette.rect().center())
+        palette.exec()
+
+    def _dispatch_command(self, cmd_id: str) -> None:
+        mapping = {
+            CMD_OPEN: self.open_roster,
+            CMD_OPEN_SECONDARY: self.open_secondary,
+            CMD_ANALYZE: self.analyze_roster,
+            CMD_COMPARE: self.compare_rosters,
+            CMD_BOOKMARK: self.add_bookmark,
+            CMD_EXPORT: self.export_analysis,
+            CMD_GENERATE_REPORT: self.export_analysis,
+            CMD_RUN_AI: self.run_ai,
+            CMD_SEARCH: self.focus_search,
+            CMD_EXPORT_ANNOTATIONS: self.export_annotations,
+        }
+        handler = mapping.get(cmd_id)
+        if handler:
+            handler()
+        elif cmd_id == "plugin.example.hint":
+            QMessageBox.information(
+                self,
+                "Plugin Hint",
+                "Look for repeated 32/64-byte strides and cross-check with string tables.\n"
+                "Bookmark candidates before trusting any structure name.",
+            )
+
+    def show_about(self) -> None:
+        QMessageBox.about(
+            self,
+            "About",
+            f"<h3>{__app_name__}</h3>"
+            f"<p>{__phase__} v{__version__}</p>"
+            "<p>Professional roster inspection & reverse-engineering toolkit "
+            "for NBA 2K14 .ROS files.</p>"
+            "<p>Editing is intentionally disabled until structures are validated.</p>",
+        )
+
+    # --------------------------------------------------------------- events
+
+    def _on_offset(self, offset: int) -> None:
+        self._current_offset = offset
+        self.status_offset.setText(f"Offset: 0x{offset:08X}")
+
+    def _on_selection(self, start: int, length: int) -> None:
+        self._current_offset = start
+        self.status_offset.setText(f"Offset: 0x{start:08X} len={length}")
+
+    def _jump_from_diff(self, offset: int) -> None:
+        self.tabs.setCurrentIndex(0)
+        self.hex_viewer.jump_to(offset)
