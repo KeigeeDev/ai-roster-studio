@@ -4,6 +4,8 @@ __pycache__/
 .eggs/
 dist/
 build/
+*.manifest
+warn-*.txt
 .venv/
 venv/
 .env
