@@ -1,0 +1,81 @@
+[project]
+name = "nba2k14-roster-studio"
+version = "0.1.0"
+description = "Professional roster editing application for NBA 2K14 — Phase 1: Roster Inspector"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.13,<3.14"
+authors = [{ name = "KeigeeDev" }]
+keywords = ["nba2k14", "roster", "binary", "reverse-engineering", "hex-editor"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: X11 Applications :: Qt",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Games/Entertainment",
+    "Topic :: Software Development :: Disassemblers",
+]
+dependencies = [
+    "pyside6>=6.8.0",
+    "pydantic>=2.10.0",
+    "construct>=2.10.70",
+    "numpy>=2.2.0",
+    "pandas>=2.2.0",
+    "msgspec>=0.19.0",
+    "rich>=13.9.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-qt>=4.4.0",
+    "pytest-cov>=6.0.0",
+    "ruff>=0.9.0",
+    "mypy>=1.14.0",
+]
+
+[project.scripts]
+nba2k14-roster-studio = "main:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+src = ["app", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "UP", "B", "SIM"]
+ignore = [
+    "N802",  # Qt overrides use camelCase (paintEvent, etc.)
+    "N803",
+    "N806",
+    "N815",  # Qt Signal names are camelCase by convention
+]
+
+[tool.ruff.lint.per-file-ignores]
+"app/gui/**" = ["N801"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+warn_return_any = true
+warn_unused_configs = true
+packages = ["app"]
+
+[[tool.mypy.overrides]]
+module = ["construct.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-v --tb=short -p no:pytestqt"
+qt_api = "pyside6"
+filterwarnings = ["ignore::DeprecationWarning"]

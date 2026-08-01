@@ -1,0 +1,33 @@
+"""Command identifiers and default palette entries."""
+
+from __future__ import annotations
+
+from app.gui.widgets.command_palette import Command
+
+CMD_OPEN = "roster.open"
+CMD_OPEN_SECONDARY = "roster.open_secondary"
+CMD_ANALYZE = "roster.analyze"
+CMD_COMPARE = "roster.compare"
+CMD_BOOKMARK = "re.bookmark"
+CMD_EXPORT = "report.export"
+CMD_RUN_AI = "ai.run"
+CMD_GENERATE_REPORT = "report.generate"
+CMD_SEARCH = "hex.search"
+CMD_COMMAND_PALETTE = "app.command_palette"
+CMD_EXPORT_ANNOTATIONS = "re.export_annotations"
+
+
+def default_commands() -> list[Command]:
+    return [
+        Command(CMD_OPEN, "Open Roster", "Ctrl+O", "file open ros"),
+        Command(CMD_OPEN_SECONDARY, "Open Roster B (Diff)", "", "compare secondary"),
+        Command(CMD_ANALYZE, "Analyze", "Ctrl+Shift+A", "scan structure"),
+        Command(CMD_COMPARE, "Compare", "Ctrl+D", "diff"),
+        Command(CMD_BOOKMARK, "Bookmark Current Offset", "Ctrl+B", "annotation"),
+        Command(CMD_EXPORT, "Export Analysis", "Ctrl+E", "markdown json csv html"),
+        Command(CMD_GENERATE_REPORT, "Generate Report", "", "export report"),
+        Command(CMD_RUN_AI, "Run AI", "Ctrl+Shift+I", "assistant"),
+        Command(CMD_SEARCH, "Focus Search", "Ctrl+F", "find hex"),
+        Command(CMD_EXPORT_ANNOTATIONS, "Export Annotations JSON", "", "bookmarks notes"),
+        Command(CMD_COMMAND_PALETTE, "Command Palette", "Ctrl+Shift+P", "commands"),
+    ]
