@@ -76,7 +76,7 @@ class RosterAnalyzer:
 
         notes = [
             "All structure names are heuristic hypotheses — not confirmed ROS schema.",
-            "Do not write edits until structures are validated (Phase 5).",
+            "Only edit confirmed fields (see docs/known_offsets.md) via EditService.",
         ]
         if endian == Endianness.LITTLE:
             notes.append("Endian probe favors little-endian (typical for PC NBA 2K).")

@@ -18,6 +18,7 @@ confidence score. Confirmed layouts move into `docs/known_offsets.md`.
    - Coarse unknown regions
 3. Emit `AnalysisReport`
 4. **Phase 3:** `PlayerParser` / `PlayerService` map confirmed tables → `Player`
+5. **Phase 5:** `EditService` + `player_encoder` patch confirmed fields and re-parse
 
 ## Structure detector
 

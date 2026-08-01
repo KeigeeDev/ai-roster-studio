@@ -26,6 +26,7 @@ from app.gui.commands.registry import (
     CMD_APPLY_HINTS,
     CMD_BOOKMARK,
     CMD_COMPARE,
+    CMD_ENABLE_EDITING,
     CMD_EXPORT,
     CMD_EXPORT_ANNOTATIONS,
     CMD_EXPORT_PACK,
@@ -39,9 +40,13 @@ from app.gui.commands.registry import (
     CMD_OPEN,
     CMD_OPEN_SECONDARY,
     CMD_PARSE_PLAYERS,
+    CMD_REDO,
     CMD_RUN_AI,
+    CMD_SAVE,
+    CMD_SAVE_AS,
     CMD_SCAN_SIGNATURES,
     CMD_SEARCH,
+    CMD_UNDO,
     default_commands,
 )
 from app.gui.dialogs.annotation_dialogs import (
@@ -60,6 +65,7 @@ from app.gui.widgets.command_palette import CommandPalette
 from app.gui.widgets.diff_viewer import DiffViewer
 from app.gui.widgets.hex_viewer import HexViewer
 from app.gui.widgets.search_bar import SearchBar
+from app.models.edits import EditError, PlayerFieldEdit
 from app.plugins.base import PluginContext
 from app.services.container import ServiceContainer
 
@@ -141,6 +147,7 @@ class MainWindow(QMainWindow):
         ):
             w.jumpRequested.connect(self.hex_viewer.jump_to)
         self.roster_dock_w.jumpRequested.connect(self._jump_roster_record)
+        self.roster_dock_w.playerEdited.connect(self._on_player_edited)
 
     def _init_ribbon(self) -> None:
         """Ribbon-style toolbar groups for primary actions."""
@@ -153,6 +160,9 @@ class MainWindow(QMainWindow):
             ("Open", self.open_roster, "Ctrl+O"),
             ("Analyze", self.analyze_roster, "Ctrl+Shift+A"),
             ("Players", self.parse_players, "Ctrl+Shift+Y"),
+            ("Edit", self.enable_editing, "Ctrl+Shift+E"),
+            ("Save", self.save_roster, "Ctrl+S"),
+            ("Undo", self.undo_edit, "Ctrl+Z"),
             ("Compare", self.compare_rosters, "Ctrl+D"),
             ("Bookmark", self.add_bookmark, "Ctrl+B"),
             ("Signatures", self.scan_signatures, None),
@@ -167,7 +177,7 @@ class MainWindow(QMainWindow):
                 act.setShortcut(QKeySequence(shortcut))
             act.triggered.connect(slot)
             ribbon.addAction(act)
-            if title in {"Compare", "Export"}:
+            if title in {"Save", "Compare", "Export"}:
                 ribbon.addSeparator()
 
     def _init_menus(self) -> None:
@@ -178,6 +188,10 @@ class MainWindow(QMainWindow):
         self.recent_menu = file_menu.addMenu("Recent Files")
         self._rebuild_recent_menu()
         file_menu.addSeparator()
+        file_menu.addAction("Enable Editing", self.enable_editing, "Ctrl+Shift+E")
+        file_menu.addAction("Save Roster", self.save_roster, QKeySequence.StandardKey.Save)
+        file_menu.addAction("Save Roster As…", self.save_roster_as, "Ctrl+Shift+S")
+        file_menu.addSeparator()
         file_menu.addAction("Export Analysis…", self.export_analysis)
         file_menu.addAction("Export Players JSON…", self.export_players)
         file_menu.addAction("Export Annotations…", self.export_annotations)
@@ -186,6 +200,12 @@ class MainWindow(QMainWindow):
         file_menu.addAction("Import Finding Pack…", self.import_finding_pack)
         file_menu.addSeparator()
         file_menu.addAction("Exit", self.close)
+
+        edit_menu = self.menuBar().addMenu("&Edit")
+        edit_menu.addAction("Undo", self.undo_edit, QKeySequence.StandardKey.Undo)
+        edit_menu.addAction("Redo", self.redo_edit, "Ctrl+Shift+Z")
+        edit_menu.addSeparator()
+        edit_menu.addAction("Enable Editing", self.enable_editing, "Ctrl+Shift+E")
 
         tools = self.menuBar().addMenu("&Tools")
         tools.addAction("Analyze", self.analyze_roster)
@@ -267,6 +287,8 @@ class MainWindow(QMainWindow):
         except OSError as exc:
             QMessageBox.critical(self, "Open failed", str(exc))
             return
+        self.container.edit_service.clear_history()
+        self.roster_dock_w.set_editing_enabled(False)
         self.hex_viewer.set_data(roster.data)
         self.search_bar.set_data(roster.data)
         self.status_file.setText(f"{roster.name} ({roster.size} bytes)")
@@ -278,6 +300,132 @@ class MainWindow(QMainWindow):
         self.roster_dock_w.clear()
         # Auto-analyze on open for inspector UX.
         self.analyze_roster()
+
+    def enable_editing(self) -> None:
+        roster = self.container.roster_service.current
+        if roster is None:
+            QMessageBox.information(self, "Enable Editing", "Open a roster first.")
+            return
+        if roster.player_parse is None:
+            self.parse_players(silent=True)
+        if roster.player_parse is None:
+            QMessageBox.warning(
+                self,
+                "Enable Editing",
+                "No confirmed player layout matched this file.\n"
+                "Editing confirmed fields requires a parsed synthetic_v1 (or later) layout.",
+            )
+            return
+        self.container.edit_service.enable_editing(roster)
+        self.roster_dock_w.set_editing_enabled(True)
+        self.status_file.setText(f"{roster.name} ({roster.size} bytes) [editing]")
+        self.statusBar().showMessage(
+            "Editing enabled — double-click Name / OVR / Height. "
+            "Save writes a .bak backup.",
+            8000,
+        )
+
+    def save_roster(self) -> None:
+        roster = self.container.roster_service.current
+        if roster is None:
+            QMessageBox.information(self, "Save", "Open a roster first.")
+            return
+        if roster.read_only and not roster.dirty:
+            QMessageBox.information(
+                self,
+                "Save",
+                "Roster is read-only with no changes. Enable editing first.",
+            )
+            return
+        try:
+            path = self.container.edit_service.save(roster, backup=True)
+        except (OSError, EditError) as exc:
+            QMessageBox.critical(self, "Save failed", str(exc))
+            return
+        self.status_file.setText(f"{roster.name} ({roster.size} bytes) [editing]")
+        self.statusBar().showMessage(f"Saved {path} (backup created)", 6000)
+
+    def save_roster_as(self) -> None:
+        roster = self.container.roster_service.current
+        if roster is None:
+            QMessageBox.information(self, "Save As", "Open a roster first.")
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            "Save Roster As",
+            roster.name,
+            "Roster Files (*.ros *.ROS);;All Files (*)",
+        )
+        if not path:
+            return
+        try:
+            # Saving to a new path: backup only if overwriting an existing file.
+            out = self.container.edit_service.save(roster, path, backup=True)
+        except (OSError, EditError) as exc:
+            QMessageBox.critical(self, "Save As failed", str(exc))
+            return
+        self.container.roster_service.recent.add(str(out))
+        self._rebuild_recent_menu()
+        self.status_file.setText(f"{roster.name} ({roster.size} bytes) [editing]")
+        self.statusBar().showMessage(f"Saved as {out}", 6000)
+
+    def undo_edit(self) -> None:
+        roster = self.container.roster_service.current
+        if roster is None:
+            return
+        try:
+            txn = self.container.edit_service.undo(roster)
+        except EditError as exc:
+            self.statusBar().showMessage(str(exc), 4000)
+            return
+        self._refresh_after_edit(roster)
+        self.statusBar().showMessage(
+            f"Undo: {txn.description or len(txn.patches)} patch(es)", 4000
+        )
+
+    def redo_edit(self) -> None:
+        roster = self.container.roster_service.current
+        if roster is None:
+            return
+        try:
+            txn = self.container.edit_service.redo(roster)
+        except EditError as exc:
+            self.statusBar().showMessage(str(exc), 4000)
+            return
+        self._refresh_after_edit(roster)
+        self.statusBar().showMessage(
+            f"Redo: {txn.description or len(txn.patches)} patch(es)", 4000
+        )
+
+    def _on_player_edited(self, player_index: int, field: str, value: object) -> None:
+        roster = self.container.roster_service.current
+        if roster is None:
+            return
+        payload: dict[str, object] = {"player_index": player_index, field: value}
+        try:
+            edit = PlayerFieldEdit.model_validate(payload)
+            self.container.edit_service.edit_player(roster, edit)
+        except (EditError, ValueError) as exc:
+            QMessageBox.warning(self, "Edit rejected", str(exc))
+            if roster.player_parse is not None:
+                self.roster_dock_w.set_result(roster.player_parse)
+            return
+        self._refresh_after_edit(roster)
+        self.statusBar().showMessage(
+            f"Edited player[{player_index}] {field}={value!r}", 5000
+        )
+
+    def _refresh_after_edit(self, roster: object) -> None:
+        from app.models.roster_file import RosterFile
+
+        assert isinstance(roster, RosterFile)
+        self.hex_viewer.set_data(roster.data)
+        self.search_bar.set_data(roster.data)
+        if roster.player_parse is not None:
+            self.roster_dock_w.set_result(roster.player_parse)
+        dirty = " *" if roster.dirty else ""
+        mode = "editing" if not roster.read_only else "read-only"
+        self.status_file.setText(f"{roster.name} ({roster.size} bytes) [{mode}]{dirty}")
 
     def analyze_roster(self) -> None:
         roster = self.container.roster_service.current
@@ -645,6 +793,11 @@ class MainWindow(QMainWindow):
             CMD_PARSE_PLAYERS: self.parse_players,
             CMD_EXPORT_PLAYERS: self.export_players,
             CMD_FOCUS_ROSTER: self.focus_roster,
+            CMD_ENABLE_EDITING: self.enable_editing,
+            CMD_SAVE: self.save_roster,
+            CMD_SAVE_AS: self.save_roster_as,
+            CMD_UNDO: self.undo_edit,
+            CMD_REDO: self.redo_edit,
             CMD_COMPARE: self.compare_rosters,
             CMD_BOOKMARK: self.add_bookmark,
             CMD_LINK_ANNOTATIONS: self.link_annotations,
@@ -677,9 +830,10 @@ class MainWindow(QMainWindow):
             "About",
             f"<h3>{__app_name__}</h3>"
             f"<p>{__phase__} v{__version__}</p>"
-            "<p>Professional roster inspection & reverse-engineering toolkit "
-            "for NBA 2K14 .ROS files.</p>"
-            "<p>Editing is intentionally disabled until structures are validated.</p>",
+            "<p>Professional roster inspection, reverse-engineering, and "
+            "safe editing toolkit for NBA 2K14 .ROS files.</p>"
+            "<p>Phase 5 enables transactional writes with backups and undo "
+            "for confirmed layouts (synthetic_v1).</p>",
         )
 
     # --------------------------------------------------------------- events

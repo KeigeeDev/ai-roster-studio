@@ -25,6 +25,11 @@ CMD_IMPORT_PACK = "re.import_pack"
 CMD_PARSE_PLAYERS = "roster.parse_players"
 CMD_EXPORT_PLAYERS = "roster.export_players"
 CMD_FOCUS_ROSTER = "roster.focus_viewer"
+CMD_ENABLE_EDITING = "roster.enable_editing"
+CMD_SAVE = "roster.save"
+CMD_SAVE_AS = "roster.save_as"
+CMD_UNDO = "roster.undo"
+CMD_REDO = "roster.redo"
 
 
 def default_commands() -> list[Command]:
@@ -34,6 +39,11 @@ def default_commands() -> list[Command]:
         Command(CMD_ANALYZE, "Analyze", "Ctrl+Shift+A", "scan structure"),
         Command(CMD_PARSE_PLAYERS, "Parse Players", "Ctrl+Shift+Y", "player construct"),
         Command(CMD_FOCUS_ROSTER, "Show Roster Viewer", "Ctrl+Shift+R", "players grid dock"),
+        Command(CMD_ENABLE_EDITING, "Enable Editing", "Ctrl+Shift+E", "write unlock editor"),
+        Command(CMD_SAVE, "Save Roster", "Ctrl+S", "write backup"),
+        Command(CMD_SAVE_AS, "Save Roster As…", "Ctrl+Shift+S", "write backup"),
+        Command(CMD_UNDO, "Undo Edit", "Ctrl+Z", "edit undo"),
+        Command(CMD_REDO, "Redo Edit", "Ctrl+Shift+Z", "edit redo"),
         Command(CMD_EXPORT_PLAYERS, "Export Players JSON", "", "player parse json"),
         Command(CMD_COMPARE, "Compare", "Ctrl+D", "diff"),
         Command(CMD_BOOKMARK, "Bookmark Current Offset", "Ctrl+B", "annotation"),

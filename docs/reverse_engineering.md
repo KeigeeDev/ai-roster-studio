@@ -59,5 +59,7 @@ continue from the same hypotheses. Prefer packs over ad-hoc screenshots.
 
 ## Safety
 
-Phase 2 still will not write bytes. `RosterFile.write_bytes` raises
-`NotImplementedError` until Phase 5.
+Phase 5 enables length-preserving writes via ``EditService`` / ``RosterFile.write_bytes``
+after **Enable Editing**. Saves create a timestamped ``.bak`` beside the roster.
+Only confirmed layout fields (synthetic_v1 Name / OVR / Height) are exposed in the
+Roster dock; raw hex poking remains available through the service API for RE work.
