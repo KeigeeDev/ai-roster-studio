@@ -11,6 +11,8 @@ from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
 
 from app.models.analysis import AnalysisReport
 from app.models.annotations import Annotation
+from app.models.entities import Player
+from app.models.player_parse import PlayerParseResult
 
 
 class RosterFile(BaseModel):
@@ -22,6 +24,8 @@ class RosterFile(BaseModel):
     data: bytes
     analysis: AnalysisReport | None = None
     annotations: list[Annotation] = Field(default_factory=list)
+    players: list[Player] = Field(default_factory=list)
+    player_parse: PlayerParseResult | None = None
     read_only: bool = True
     _dirty: bool = PrivateAttr(default=False)
 
@@ -71,8 +75,8 @@ class RosterFile(BaseModel):
     # --- Future editing (Phase 5) — intentionally disabled -----------------
 
     def write_bytes(self, offset: int, value: bytes) -> None:
-        """Reserved for Phase 5. Raises in Phase 1."""
+        """Reserved for Phase 5. Raises until the Roster Editor ships."""
         raise NotImplementedError(
-            "Binary editing is disabled in Phase 1 (Roster Inspector). "
-            "Reverse engineer first; editing lands in Phase 5."
+            "Binary editing is disabled until Phase 5 (Roster Editor). "
+            "Reverse engineer and parse first; writing lands in Phase 5."
         )

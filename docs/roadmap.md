@@ -4,13 +4,15 @@
 
 Open, analyze, hex view, structure detect, strings, diff, RE annotations, export, AI interface, plugins.
 
-## Phase 2 — Reverse Engineering Toolkit (current)
+## Phase 2 — Reverse Engineering Toolkit
 
 Richer annotation graph, signature scanner, pattern language, collaborative finding packs.
 
-## Phase 3 — Player Parser
+## Phase 3 — Player Parser (current)
 
-Confirmed player record layout via `construct` + Pydantic `Player` mapping; regression corpus.
+Confirmed `synthetic_v1` player record layout via `construct` + Pydantic `Player`
+mapping; regression corpus against fixture builder. Real-game layouts land when
+`docs/known_offsets.md` gains validated proprietary evidence.
 
 ## Phase 4 — Roster Viewer
 

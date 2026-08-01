@@ -1,8 +1,8 @@
-"""Future editor domain entities (Phase 5+).
+"""Roster domain entities.
 
-These models define the intended roster domain now so parsers, AI, and plugins
-can target stable schemas. Fields are placeholders until reverse engineering
-confirms layouts — do not assume ROS offsets from these models alone.
+Phase 3 maps confirmed construct layouts onto ``Player``. Remaining nested
+fields stay optional until real-game RE fills docs/known_offsets.md. Do not
+invent proprietary ROS offsets from these models alone.
 """
 
 from __future__ import annotations
@@ -91,7 +91,7 @@ class Shoes(BaseModel):
 
 
 class Player(BaseModel):
-    """Canonical player entity — offsets unknown until Phase 3."""
+    """Canonical player entity — populated by PlayerParser (Phase 3+)."""
 
     index: int | None = None
     first_name: str = ""

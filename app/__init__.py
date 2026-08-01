@@ -2,6 +2,6 @@
 
 from __future__ import annotations
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 __app_name__ = "NBA 2K14 Roster Studio"
-__phase__ = "Phase 2 — Reverse Engineering Toolkit"
+__phase__ = "Phase 3 — Player Parser"

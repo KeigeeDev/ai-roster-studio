@@ -3,8 +3,8 @@
 ## Goals
 
 NBA 2K14 Roster Studio is a long-lived reverse-engineering and editing platform.
-Phase 2 ships a **Reverse Engineering Toolkit** on top of the Phase 1 Roster
-Inspector. Editing APIs remain stubs and raise until Phase 5.
+Phase 3 ships a **Player Parser** on top of the Phase 1–2 inspector / RE toolkit.
+Editing APIs remain stubs and raise until Phase 5.
 
 ## Layering
 
@@ -16,23 +16,24 @@ Inspector. Editing APIs remain stubs and raise until Phase 5.
                      │ depends on
 ┌────────────────────▼─────────────────────────┐
 │ Services + DI (ServiceContainer)             │
-│  Roster / Analysis / Diff / Report / Annot.  │
-│  Signature / FindingPack                     │
+│  Roster / Analysis / Player / Diff / Report  │
+│  Annotation / Signature / FindingPack        │
 └──────────┬───────────────────────┬───────────┘
            │                       │
 ┌──────────▼──────────┐   ┌────────▼───────────┐
 │ Parser / Binary     │   │ AI Registry        │
 │  Analyzer           │   │  Claude/OpenAI/…   │
-│  Strings/Structures │   │  (JSON responses)  │
-│  Patterns/Signatures│   │                    │
+│  PlayerParser       │   │  (JSON responses)  │
+│  construct layouts  │   │                    │
 └──────────┬──────────┘   └────────────────────┘
            │
 ┌──────────▼──────────┐
 │ Domain Models       │
 │  AnalysisReport,    │
+│  PlayerParseResult, │
 │  Annotation graph,  │
 │  PatternSet, Packs, │
-│  Player/Team/…stubs │
+│  Player / Team / …  │
 └─────────────────────┘
 ```
 
@@ -43,21 +44,23 @@ Inspector. Editing APIs remain stubs and raise until Phase 5.
 3. **Services own orchestration**; widgets stay thin.
 4. **Plugins** receive a `PluginContext` with services; they must not monkey-patch core parsers.
 5. **No global mutable roster state** outside `ServiceContainer` / explicit services.
+6. **Confirmed layouts only** — construct defs require `docs/known_offsets.md` evidence.
 
 ## Key types
 
 | Model | Purpose |
 |---|---|
-| `RosterFile` | Loaded bytes + optional analysis (read-only until Phase 5) |
+| `RosterFile` | Loaded bytes + optional analysis / players (read-only until Phase 5) |
 | `AnalysisReport` | File info, regions, strings, structures, pointers |
 | `DetectedStructure` | Hypothesized table with confidence |
+| `PlayerParseResult` | Confirmed table parse → `list[Player]` |
 | `DiffReport` | Byte hunks between two files |
 | `Annotation` / `Bookmark` / `FieldGuess` | RE findings (optional `parent_id`) |
 | `AnnotationRelation` | Directed edges between annotations |
 | `BytePattern` / `FieldHint` / `PatternSet` | Hex wildcard signature language |
 | `SignatureMatch` | Pattern hit in roster bytes |
 | `FindingPack` | Portable annotations + patterns for collaboration |
-| `Player`, `Team`, … | Future editor entities (schema only) |
+| `Player`, `Team`, … | Domain entities (`Player` populated in Phase 3) |
 
 ## Dependency injection
 
@@ -67,6 +70,7 @@ Inspector. Editing APIs remain stubs and raise until Phase 5.
 ## Extensibility
 
 - New scanners → `app/parser` + tests
+- New confirmed layouts → `app/parser/layouts/` + `construct_defs.py` + known_offsets
 - New byte patterns → YAML/JSON `PatternSet` files or `app/patterns/`
 - New export formats → `ReportService` / `FindingPackService`
 - New AI backends → implement `AIProvider`, register in `AIProviderRegistry`
