@@ -12,7 +12,8 @@ class AIRequest(BaseModel):
     """Structured prompt sent to any provider."""
 
     prompt: str
-    task: str = "analyze"  # analyze | compare | guess_offset | generate_parser | explain
+    task: str = "analyze"
+    # analyze | compare | guess_offset | generate_parser | explain | propose_edits
     context: dict[str, Any] = Field(default_factory=dict)
     expect_json: bool = True
     max_tokens: int = 4096
@@ -46,7 +47,11 @@ class AIProvider(ABC):
     def system_preamble(self) -> str:
         return (
             "You are an expert binary reverse engineer specializing in NBA 2K14 "
-            ".ROS roster files. Never invent confirmed offsets. Always return "
-            "valid JSON with keys: summary, findings (list), confidence (0-1), "
-            "suggested_next_steps (list). Treat all structure names as hypotheses."
+            ".ROS roster files. Never invent confirmed offsets. "
+            "For task=analyze return JSON with keys: summary, findings (list), "
+            "confidence (0-1), suggested_next_steps (list). "
+            "For task=propose_edits return JSON with keys: summary, confidence (0-1), "
+            "ops (list of set_player_field or replace_bytes), warnings (list). "
+            "Never claim edits were written — a human must approve before any write. "
+            "Treat all structure names as hypotheses."
         )

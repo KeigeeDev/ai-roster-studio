@@ -30,6 +30,7 @@ CMD_SAVE = "roster.save"
 CMD_SAVE_AS = "roster.save_as"
 CMD_UNDO = "roster.undo"
 CMD_REDO = "roster.redo"
+CMD_PROPOSE_AI_EDITS = "ai.propose_edits"
 
 
 def default_commands() -> list[Command]:
@@ -51,6 +52,12 @@ def default_commands() -> list[Command]:
         Command(CMD_EXPORT, "Export Analysis", "Ctrl+E", "markdown json csv html"),
         Command(CMD_GENERATE_REPORT, "Generate Report", "", "export report"),
         Command(CMD_RUN_AI, "Run AI", "Ctrl+Shift+I", "assistant"),
+        Command(
+            CMD_PROPOSE_AI_EDITS,
+            "Propose AI Edits",
+            "Ctrl+Shift+G",
+            "ai edit approve patch",
+        ),
         Command(CMD_SEARCH, "Focus Search", "Ctrl+F", "find hex"),
         Command(CMD_EXPORT_ANNOTATIONS, "Export Annotations JSON", "", "bookmarks notes"),
         Command(CMD_IMPORT_ANNOTATIONS, "Import Annotations JSON", "", "bookmarks notes"),

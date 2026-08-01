@@ -5,6 +5,13 @@ Parser code never imports from the GUI layer.
 
 from __future__ import annotations
 
+from app.models.ai_edits import (
+    AIEditError,
+    AIEditOp,
+    AIEditOpKind,
+    AIEditProposal,
+    AIEditProposalStatus,
+)
 from app.models.analysis import (
     AnalysisReport,
     DetectedStructure,
@@ -60,6 +67,11 @@ from app.models.player_parse import PlayerParseResult
 from app.models.roster_file import RosterFile
 
 __all__ = [
+    "AIEditError",
+    "AIEditOp",
+    "AIEditOpKind",
+    "AIEditProposal",
+    "AIEditProposalStatus",
     "Accessory",
     "AnalysisReport",
     "Animation",

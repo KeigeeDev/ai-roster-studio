@@ -19,15 +19,16 @@ mapping; regression corpus against fixture builder. Real-game layouts land when
 Read-only Roster dock: filterable players grid with jump-to-hex (`select_range`).
 Teams / Coaches tabs are empty-state placeholders until confirmed parsers exist.
 
-## Phase 5 — Roster Editor (current)
+## Phase 5 — Roster Editor
 
 Safe transactional writes, timestamped `.bak` backups, field validation, undo/redo;
 `RosterFile.write_bytes` enabled when editing is unlocked. Confirmed player fields
 (Name / OVR / Height) are editable in the Roster dock via `EditService`.
 
-## Phase 6 — AI Editing
+## Phase 6 — AI Editing (current)
 
-AI proposes patches as structured ops; human approval required before write.
+AI proposes structured edit ops (`set_player_field`, `replace_bytes`);
+**human approval is required** before `AIEditService.apply` writes via `EditService`.
 
 ## Phase 7 — Plugin Marketplace
 
