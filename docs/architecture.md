@@ -3,8 +3,8 @@
 ## Goals
 
 NBA 2K14 Roster Studio is a long-lived reverse-engineering and editing platform.
-Phase 1 ships a **Roster Inspector** only. Editing APIs exist as stubs and raise
-until Phase 5.
+Phase 2 ships a **Reverse Engineering Toolkit** on top of the Phase 1 Roster
+Inspector. Editing APIs remain stubs and raise until Phase 5.
 
 ## Layering
 
@@ -17,17 +17,21 @@ until Phase 5.
 ┌────────────────────▼─────────────────────────┐
 │ Services + DI (ServiceContainer)             │
 │  Roster / Analysis / Diff / Report / Annot.  │
+│  Signature / FindingPack                     │
 └──────────┬───────────────────────┬───────────┘
            │                       │
 ┌──────────▼──────────┐   ┌────────▼───────────┐
 │ Parser / Binary     │   │ AI Registry        │
 │  Analyzer           │   │  Claude/OpenAI/…   │
 │  Strings/Structures │   │  (JSON responses)  │
+│  Patterns/Signatures│   │                    │
 └──────────┬──────────┘   └────────────────────┘
            │
 ┌──────────▼──────────┐
 │ Domain Models       │
 │  AnalysisReport,    │
+│  Annotation graph,  │
+│  PatternSet, Packs, │
 │  Player/Team/…stubs │
 └─────────────────────┘
 ```
@@ -44,11 +48,15 @@ until Phase 5.
 
 | Model | Purpose |
 |---|---|
-| `RosterFile` | Loaded bytes + optional analysis (read-only in Phase 1) |
+| `RosterFile` | Loaded bytes + optional analysis (read-only until Phase 5) |
 | `AnalysisReport` | File info, regions, strings, structures, pointers |
 | `DetectedStructure` | Hypothesized table with confidence |
 | `DiffReport` | Byte hunks between two files |
-| `Annotation` / `Bookmark` / `FieldGuess` | RE findings |
+| `Annotation` / `Bookmark` / `FieldGuess` | RE findings (optional `parent_id`) |
+| `AnnotationRelation` | Directed edges between annotations |
+| `BytePattern` / `FieldHint` / `PatternSet` | Hex wildcard signature language |
+| `SignatureMatch` | Pattern hit in roster bytes |
+| `FindingPack` | Portable annotations + patterns for collaboration |
 | `Player`, `Team`, … | Future editor entities (schema only) |
 
 ## Dependency injection
@@ -59,6 +67,7 @@ until Phase 5.
 ## Extensibility
 
 - New scanners → `app/parser` + tests
-- New export formats → `ReportService`
+- New byte patterns → YAML/JSON `PatternSet` files or `app/patterns/`
+- New export formats → `ReportService` / `FindingPackService`
 - New AI backends → implement `AIProvider`, register in `AIProviderRegistry`
 - New features → `app/plugins/<name>.py` with `create_plugin()`

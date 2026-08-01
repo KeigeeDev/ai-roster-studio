@@ -1,10 +1,10 @@
 # Roadmap
 
-## Phase 1 — Roster Inspector (current)
+## Phase 1 — Roster Inspector
 
 Open, analyze, hex view, structure detect, strings, diff, RE annotations, export, AI interface, plugins.
 
-## Phase 2 — Reverse Engineering Toolkit
+## Phase 2 — Reverse Engineering Toolkit (current)
 
 Richer annotation graph, signature scanner, pattern language, collaborative finding packs.
 

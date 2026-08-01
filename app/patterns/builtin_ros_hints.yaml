@@ -1,0 +1,46 @@
+schema_version: 1
+id: builtin_ros_hints
+name: Builtin ROS Header Hints
+description: >
+  Hypothesis-only byte patterns for NBA 2K14-like roster headers.
+  Not confirmed schema — verify against real samples before trusting.
+author: Roster Studio
+patterns:
+  - id: magic_ros
+    name: ROS Magic
+    hex: "52 4F 53 00"
+    alignment: 1
+    tags: [header, magic]
+    description: Synthetic and hypothesized ROS\\x00 magic at file start.
+  - id: magic_ros_with_version
+    name: ROS Magic + Version Dword
+    hex: "52 4F 53 00 ?? ?? ?? ??"
+    alignment: 1
+    tags: [header, version]
+    description: Magic followed by four unknown version/flag bytes.
+  - id: marker_2k14
+    name: 2K14 ASCII Marker
+    hex: "32 4B 31 34"
+    alignment: 1
+    tags: [header, marker]
+    description: ASCII "2K14" marker (present in synthetic fixtures).
+  - id: marker_nba2k14_roster
+    name: NBA2K14_ROSTER Tag
+    hex: "4E 42 41 32 4B 31 34 5F 52 4F 53 54 45 52 00"
+    alignment: 1
+    tags: [header, string]
+    description: Null-terminated NBA2K14_ROSTER tag in synthetic headers.
+field_hints:
+  - pattern_id: magic_ros_with_version
+    offset: 4
+    length: 4
+    guessed_type: u32
+    name: possible_version
+    confidence: 0.45
+    endianness: little
+  - pattern_id: magic_ros
+    offset: 0
+    length: 4
+    guessed_type: string
+    name: magic
+    confidence: 0.7

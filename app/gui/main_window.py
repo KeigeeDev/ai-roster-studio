@@ -1,4 +1,4 @@
-"""Main application window — Roster Inspector shell."""
+"""Main application window — Roster Inspector + RE Toolkit shell."""
 
 from __future__ import annotations
 
@@ -23,21 +23,33 @@ from PySide6.QtWidgets import (
 from app import __app_name__, __phase__, __version__
 from app.gui.commands.registry import (
     CMD_ANALYZE,
+    CMD_APPLY_HINTS,
     CMD_BOOKMARK,
     CMD_COMPARE,
     CMD_EXPORT,
     CMD_EXPORT_ANNOTATIONS,
+    CMD_EXPORT_PACK,
     CMD_GENERATE_REPORT,
+    CMD_IMPORT_ANNOTATIONS,
+    CMD_IMPORT_PACK,
+    CMD_LINK_ANNOTATIONS,
+    CMD_LOAD_PATTERNS,
     CMD_OPEN,
     CMD_OPEN_SECONDARY,
     CMD_RUN_AI,
+    CMD_SCAN_SIGNATURES,
     CMD_SEARCH,
     default_commands,
 )
-from app.gui.dialogs.annotation_dialogs import BookmarkDialog, FieldGuessDialog
+from app.gui.dialogs.annotation_dialogs import (
+    BookmarkDialog,
+    FieldGuessDialog,
+    LinkAnnotationsDialog,
+)
 from app.gui.docks.ai_dock import AIDock
 from app.gui.docks.analysis_dock import AnalysisDock
 from app.gui.docks.bookmarks_dock import BookmarksDock
+from app.gui.docks.signatures_dock import SignaturesDock
 from app.gui.docks.strings_dock import StringsDock
 from app.gui.docks.structures_dock import StructuresDock
 from app.gui.widgets.command_palette import CommandPalette
@@ -91,11 +103,13 @@ class MainWindow(QMainWindow):
         self.structures_dock_w = StructuresDock()
         self.strings_dock_w = StringsDock()
         self.bookmarks_dock_w = BookmarksDock()
+        self.signatures_dock_w = SignaturesDock()
         self.ai_dock_w = AIDock(self.container.ai_registry)
 
         for title, widget, area in (
             ("Analysis", self.analysis_dock_w, Qt.DockWidgetArea.RightDockWidgetArea),
             ("Structures", self.structures_dock_w, Qt.DockWidgetArea.RightDockWidgetArea),
+            ("Signatures", self.signatures_dock_w, Qt.DockWidgetArea.RightDockWidgetArea),
             ("Strings", self.strings_dock_w, Qt.DockWidgetArea.BottomDockWidgetArea),
             ("Bookmarks", self.bookmarks_dock_w, Qt.DockWidgetArea.LeftDockWidgetArea),
             ("AI Assistant", self.ai_dock_w, Qt.DockWidgetArea.LeftDockWidgetArea),
@@ -115,6 +129,7 @@ class MainWindow(QMainWindow):
             self.structures_dock_w,
             self.strings_dock_w,
             self.bookmarks_dock_w,
+            self.signatures_dock_w,
         ):
             w.jumpRequested.connect(self.hex_viewer.jump_to)
 
@@ -130,6 +145,7 @@ class MainWindow(QMainWindow):
             ("Analyze", self.analyze_roster, "Ctrl+Shift+A"),
             ("Compare", self.compare_rosters, "Ctrl+D"),
             ("Bookmark", self.add_bookmark, "Ctrl+B"),
+            ("Signatures", self.scan_signatures, None),
             ("Export", self.export_analysis, "Ctrl+E"),
             ("Run AI", self.run_ai, "Ctrl+Shift+I"),
             ("Report", self.export_analysis, None),
@@ -154,6 +170,9 @@ class MainWindow(QMainWindow):
         file_menu.addSeparator()
         file_menu.addAction("Export Analysis…", self.export_analysis)
         file_menu.addAction("Export Annotations…", self.export_annotations)
+        file_menu.addAction("Import Annotations…", self.import_annotations)
+        file_menu.addAction("Export Finding Pack…", self.export_finding_pack)
+        file_menu.addAction("Import Finding Pack…", self.import_finding_pack)
         file_menu.addSeparator()
         file_menu.addAction("Exit", self.close)
 
@@ -167,6 +186,14 @@ class MainWindow(QMainWindow):
         re_menu.addAction("Bookmark…", self.add_bookmark)
         re_menu.addAction("Field Guess…", self.add_field_guess)
         re_menu.addAction("Add Note…", self.add_note)
+        re_menu.addAction("Link Annotations…", self.link_annotations)
+        re_menu.addSeparator()
+        re_menu.addAction("Scan Signatures", self.scan_signatures)
+        re_menu.addAction("Load Pattern Set…", self.load_pattern_set)
+        re_menu.addAction("Apply Field Hints as Guesses", self.apply_field_hints)
+        re_menu.addSeparator()
+        re_menu.addAction("Export Finding Pack…", self.export_finding_pack)
+        re_menu.addAction("Import Finding Pack…", self.import_finding_pack)
 
         help_menu = self.menuBar().addMenu("&Help")
         help_menu.addAction("About", self.show_about)
@@ -234,6 +261,7 @@ class MainWindow(QMainWindow):
         self._rebuild_recent_menu()
         self.container.annotation_service.clear()
         self._refresh_bookmarks()
+        self.signatures_dock_w.set_matches([])
         # Auto-analyze on open for inspector UX.
         self.analyze_roster()
 
@@ -255,9 +283,12 @@ class MainWindow(QMainWindow):
                 "string_sample": [s.model_dump() for s in report.strings[:30]],
             }
         )
+        # Auto-run signature scan with loaded pattern set.
+        matches = self.container.signature_service.scan(roster.data)
+        self.signatures_dock_w.set_matches(matches)
         self.statusBar().showMessage(
             f"Analysis complete — {len(report.structures)} structures, "
-            f"{len(report.strings)} strings",
+            f"{len(report.strings)} strings, {len(matches)} signatures",
             6000,
         )
 
@@ -314,11 +345,77 @@ class MainWindow(QMainWindow):
             self.container.annotation_service.add_note(self._current_offset, text.strip())
             self._refresh_bookmarks()
 
-    def _refresh_bookmarks(self) -> None:
+    def link_annotations(self) -> None:
         anns = self.container.annotation_service.all()
-        self.bookmarks_dock_w.set_annotations(anns)
+        if len(anns) < 2:
+            QMessageBox.information(
+                self, "Link Annotations", "Need at least two annotations to link."
+            )
+            return
+        dlg = LinkAnnotationsDialog(anns, self)
+        if dlg.exec():
+            from_id, to_id, kind, note = dlg.values()
+            try:
+                self.container.annotation_service.add_relation(
+                    from_id, to_id, kind, note=note
+                )
+            except (KeyError, ValueError) as exc:
+                QMessageBox.warning(self, "Link failed", str(exc))
+                return
+            self._refresh_bookmarks()
+            self.statusBar().showMessage("Annotation link created", 4000)
+
+    def _refresh_bookmarks(self) -> None:
+        svc = self.container.annotation_service
+        anns = svc.all()
+        summaries = {a.id: svc.relation_summary(a.id) for a in anns}
+        self.bookmarks_dock_w.set_annotations(anns, relation_summaries=summaries)
         bm = {a.offset: a.title for a in anns}
         self.hex_viewer.set_bookmarks(bm)
+
+    def scan_signatures(self) -> None:
+        roster = self.container.roster_service.current
+        if roster is None:
+            QMessageBox.information(self, "Signatures", "Open a roster first.")
+            return
+        matches = self.container.signature_service.scan(roster.data)
+        self.signatures_dock_w.set_matches(matches)
+        self.statusBar().showMessage(f"Signature scan: {len(matches)} matches", 5000)
+
+    def load_pattern_set(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Load Pattern Set",
+            "",
+            "Pattern Sets (*.yaml *.yml *.json);;All Files (*)",
+        )
+        if not path:
+            return
+        try:
+            ps = self.container.signature_service.load_pattern_set(path)
+        except (OSError, ValueError, ImportError) as exc:
+            QMessageBox.critical(self, "Load Pattern Set", str(exc))
+            return
+        self.statusBar().showMessage(
+            f"Loaded pattern set '{ps.name or ps.id}' ({len(ps.patterns)} patterns)",
+            5000,
+        )
+        if self.container.roster_service.current is not None:
+            self.scan_signatures()
+
+    def apply_field_hints(self) -> None:
+        roster = self.container.roster_service.current
+        if roster is None:
+            QMessageBox.information(self, "Apply Hints", "Open a roster first.")
+            return
+        if not self.container.signature_service.last_matches:
+            self.container.signature_service.scan(roster.data)
+        count = self.container.signature_service.apply_hints_as_guesses(
+            self.container.annotation_service
+        )
+        self._refresh_bookmarks()
+        self.signatures_dock_w.set_matches(self.container.signature_service.last_matches)
+        self.statusBar().showMessage(f"Applied {count} field hint(s) as guesses", 5000)
 
     def export_analysis(self) -> None:
         roster = self.container.roster_service.current
@@ -359,6 +456,74 @@ class MainWindow(QMainWindow):
             self.container.annotation_service.export_json(path)
             self.statusBar().showMessage(f"Annotations saved to {path}", 4000)
 
+    def import_annotations(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Import Annotations", "", "JSON (*.json);;All Files (*)"
+        )
+        if not path:
+            return
+        try:
+            count = self.container.annotation_service.import_json(path)
+        except (OSError, ValueError) as exc:
+            QMessageBox.critical(self, "Import Annotations", str(exc))
+            return
+        self._refresh_bookmarks()
+        self.statusBar().showMessage(f"Imported {count} annotation(s)", 4000)
+
+    def export_finding_pack(self) -> None:
+        name, ok = QInputDialog.getText(self, "Export Finding Pack", "Pack name:")
+        if not ok or not name.strip():
+            return
+        author, _ = QInputDialog.getText(self, "Export Finding Pack", "Author (optional):")
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            "Export Finding Pack",
+            "findings.rpack.json",
+            "Finding Pack (*.rpack.json *.json);;All Files (*)",
+        )
+        if not path:
+            return
+        roster = self.container.roster_service.current
+        sha = roster.analysis.file_info.sha256 if roster and roster.analysis else None
+        out = self.container.finding_pack_service.export_from_services(
+            path,
+            self.container.annotation_service,
+            self.container.signature_service,
+            name=name.strip(),
+            author=author.strip(),
+            target_sha256=sha,
+        )
+        self.statusBar().showMessage(f"Finding pack exported to {out}", 5000)
+
+    def import_finding_pack(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Import Finding Pack",
+            "",
+            "Finding Pack (*.rpack.json *.json);;All Files (*)",
+        )
+        if not path:
+            return
+        try:
+            pack = self.container.finding_pack_service.load_pack(path)
+            stats = self.container.finding_pack_service.import_pack(
+                pack,
+                self.container.annotation_service,
+                self.container.signature_service,
+                merge=True,
+            )
+        except (OSError, ValueError) as exc:
+            QMessageBox.critical(self, "Import Finding Pack", str(exc))
+            return
+        self._refresh_bookmarks()
+        if self.container.roster_service.current is not None:
+            self.scan_signatures()
+        self.statusBar().showMessage(
+            f"Imported pack '{pack.name}': "
+            f"{stats['annotations']} anns, {stats['patterns']} patterns",
+            6000,
+        )
+
     def run_ai(self) -> None:
         # Focus AI dock and trigger with default prompt if empty.
         if not self.ai_dock_w.prompt.toPlainText().strip():
@@ -389,11 +554,18 @@ class MainWindow(QMainWindow):
             CMD_ANALYZE: self.analyze_roster,
             CMD_COMPARE: self.compare_rosters,
             CMD_BOOKMARK: self.add_bookmark,
+            CMD_LINK_ANNOTATIONS: self.link_annotations,
             CMD_EXPORT: self.export_analysis,
             CMD_GENERATE_REPORT: self.export_analysis,
             CMD_RUN_AI: self.run_ai,
             CMD_SEARCH: self.focus_search,
             CMD_EXPORT_ANNOTATIONS: self.export_annotations,
+            CMD_IMPORT_ANNOTATIONS: self.import_annotations,
+            CMD_SCAN_SIGNATURES: self.scan_signatures,
+            CMD_LOAD_PATTERNS: self.load_pattern_set,
+            CMD_APPLY_HINTS: self.apply_field_hints,
+            CMD_EXPORT_PACK: self.export_finding_pack,
+            CMD_IMPORT_PACK: self.import_finding_pack,
         }
         handler = mapping.get(cmd_id)
         if handler:
