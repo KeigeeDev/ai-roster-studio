@@ -1,7 +1,7 @@
 """Declarative player-table parser (Phase 3).
 
-Maps confirmed construct layouts into Pydantic ``Player`` models. Editing is
-not performed here — Phase 5 owns writes.
+Maps confirmed construct layouts into Pydantic ``Player`` models. Encoding /
+patching of confirmed fields lives in ``player_encoder`` + ``EditService`` (Phase 5).
 """
 
 from __future__ import annotations

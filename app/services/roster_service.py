@@ -9,7 +9,7 @@ from app.utils.recent_files import RecentFilesStore
 
 
 class RosterService:
-    """Load roster binaries. Editing is intentionally unavailable."""
+    """Load roster binaries. Opens read-only; ``EditService`` enables writes."""
 
     def __init__(self, *, recent: RecentFilesStore | None = None) -> None:
         self._current: RosterFile | None = None
@@ -24,8 +24,8 @@ class RosterService:
     def secondary(self) -> RosterFile | None:
         return self._secondary
 
-    def open(self, path: str | Path) -> RosterFile:
-        roster = RosterFile.from_path(path, read_only=True)
+    def open(self, path: str | Path, *, read_only: bool = True) -> RosterFile:
+        roster = RosterFile.from_path(path, read_only=read_only)
         self._current = roster
         self.recent.add(roster.path)
         return roster

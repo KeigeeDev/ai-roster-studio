@@ -1,9 +1,10 @@
 # NBA 2K14 Roster Studio
 
 Professional open-source desktop toolkit for inspecting, reverse-engineering, and
-(eventually) editing NBA 2K14 `.ROS` roster files.
+editing NBA 2K14 `.ROS` roster files.
 
-**Phase 4 — Roster Viewer** is shipping now. Editing remains intentionally disabled.
+**Phase 5 — Roster Editor** is shipping now. Writes are transactional, backed up,
+validated against confirmed layouts, and undoable.
 
 ## Philosophy
 
@@ -15,7 +16,7 @@ Treat this like Wireshark + HxD + Cheat Engine + Visual Studio for roster binari
 - Features grow as plugins
 - Every scanner has tests
 
-## Features (Phase 4)
+## Features (Phase 5)
 
 | Feature | Status |
 |---|---|
@@ -36,9 +37,12 @@ Treat this like Wireshark + HxD + Cheat Engine + Visual Studio for roster binari
 | Plugin system | Done (stub marketplace shape) |
 | `construct` PlayerRecord + Pydantic `Player` mapping | Done (synthetic_v1) |
 | Player parse / export JSON | Done |
-| **Roster Viewer dock (filterable players + jump-to-hex)** | **Done** |
+| Roster Viewer dock (filterable players + jump-to-hex) | Done |
+| **Enable Editing / Save with `.bak` backup** | **Done** |
+| **Transactional byte patches + undo / redo** | **Done** |
+| **Edit player Name / OVR / Height (confirmed fields)** | **Done** |
 | Teams / Coaches viewer tabs | Placeholder (await confirmed parsers) |
-| Binary editing | Phase 5 — blocked on purpose |
+| AI-proposed patches | Phase 6 |
 
 ## Tech stack
 
@@ -56,7 +60,7 @@ uv run python scripts/generate_fixtures.py
 # Run tests
 uv run pytest
 
-# Launch the Inspector
+# Launch the Inspector / Editor
 uv run python main.py
 ```
 
@@ -73,11 +77,11 @@ Parser Layer  →  Domain Models  →  Services  →  UI
 | Package | Role |
 |---|---|
 | `app/binary` | Low-level hashing, entropy, region heuristics |
-| `app/parser` | Analyzer, strings, structures, patterns, signatures, player parser |
+| `app/parser` | Analyzer, strings, structures, patterns, signatures, player parser / encoder |
 | `app/parser/layouts` | Confirmed layout profiles (`synthetic_v1`) |
 | `app/patterns` | Builtin hypothesis pattern sets (YAML) |
-| `app/models` | Pydantic domain models (analysis + RE + Player) |
-| `app/services` | Orchestration + DI container |
+| `app/models` | Pydantic domain models (analysis + RE + Player + edits) |
+| `app/services` | Orchestration + DI container (`EditService`) |
 | `app/ai` | Provider registry / CLI+HTTP backends |
 | `app/plugins` | Installable feature modules |
 | `app/gui` | PySide6 shell: docks (incl. **Roster**), hex viewer, palette |
@@ -86,22 +90,34 @@ See `docs/architecture.md` for details.
 
 ## Command palette
 
-`Ctrl+Shift+P` — Open Roster, Analyze, Parse Players, **Show Roster Viewer**, Compare,
-Bookmark, Link Annotations, Scan Signatures, Export/Import Finding Pack, Run AI, …
+`Ctrl+Shift+P` — Open Roster, Analyze, Parse Players, Show Roster Viewer,
+**Enable Editing**, **Save**, **Undo / Redo**, Compare, Bookmark, …
+
+## Editing (Phase 5)
+
+1. Open a roster and Parse Players (auto on analyze for `synthetic_v1`)
+2. **Enable Editing** (`Ctrl+Shift+E`)
+3. Double-click **Name / OVR / Height** in the Roster dock
+4. **Save** (`Ctrl+S`) writes the file and creates a timestamped `.bak`
+5. **Undo / Redo** walk the transaction stack
+
+Raw `RosterFile.write_bytes` stays length-preserving and rejects read-only images.
+Prefer `EditService` for validation and history.
 
 ## AI
 
 Providers are selected at runtime. The null/offline provider always works.
 Configure optional backends via PATH / env (`OPENAI_API_KEY`, `OLLAMA_HOST`, `LMSTUDIO_HOST`, …).
 AI responses are structured JSON and never write parser code.
+AI-driven edit proposals land in Phase 6.
 
 ## Roadmap
 
 1. Roster Inspector
 2. Reverse Engineering Toolkit
 3. Player Parser
-4. Roster Viewer ← **you are here**
-5. Roster Editor
+4. Roster Viewer
+5. Roster Editor ← **you are here**
 6. AI Editing
 7. Plugin Marketplace
 

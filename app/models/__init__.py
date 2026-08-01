@@ -1,7 +1,6 @@
-"""Domain models for roster analysis, reverse engineering, and future editing.
+"""Domain models for roster analysis, reverse engineering, and editing.
 
-Models are intentionally designed for Phase 5+ editing even though editing
-is disabled in Phase 1. Parser code never imports from the GUI layer.
+Parser code never imports from the GUI layer.
 """
 
 from __future__ import annotations
@@ -28,6 +27,13 @@ from app.models.annotations import (
     RelationKind,
 )
 from app.models.diff import ByteDiff, DiffHunk, DiffKind, DiffReport
+from app.models.edits import (
+    BytePatch,
+    EditError,
+    EditErrorCode,
+    EditTransaction,
+    PlayerFieldEdit,
+)
 from app.models.entities import (
     Accessory,
     Animation,
@@ -63,6 +69,7 @@ __all__ = [
     "Badge",
     "Bookmark",
     "ByteDiff",
+    "BytePatch",
     "BytePattern",
     "Coach",
     "Contract",
@@ -71,6 +78,9 @@ __all__ = [
     "DiffHunk",
     "DiffKind",
     "DiffReport",
+    "EditError",
+    "EditErrorCode",
+    "EditTransaction",
     "Endianness",
     "FieldGuess",
     "FieldHint",
@@ -83,6 +93,7 @@ __all__ = [
     "PatternSet",
     "Playbook",
     "Player",
+    "PlayerFieldEdit",
     "PlayerParseResult",
     "PointerCandidate",
     "Portrait",

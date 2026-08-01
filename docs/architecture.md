@@ -3,8 +3,8 @@
 ## Goals
 
 NBA 2K14 Roster Studio is a long-lived reverse-engineering and editing platform.
-Phase 4 ships a **Roster Viewer** dock on top of the Phase 3 player parser.
-Editing APIs remain stubs and raise until Phase 5.
+Phase 5 ships a **Roster Editor** on top of the Phase 4 viewer and Phase 3 parser:
+transactional byte writes, backups, validation, and undo for confirmed layouts.
 
 ## Layering
 
@@ -16,14 +16,15 @@ Editing APIs remain stubs and raise until Phase 5.
                      │ depends on
 ┌────────────────────▼─────────────────────────┐
 │ Services + DI (ServiceContainer)             │
-│  Roster / Analysis / Player / Diff / Report  │
-│  Annotation / Signature / FindingPack        │
+│  Roster / Analysis / Player / Edit / Diff    │
+│  Report / Annotation / Signature / Pack      │
 └──────────┬───────────────────────┬───────────┘
            │                       │
 ┌──────────▼──────────┐   ┌────────▼───────────┐
 │ Parser / Binary     │   │ AI Registry        │
 │  Analyzer           │   │  Claude/OpenAI/…   │
 │  PlayerParser       │   │  (JSON responses)  │
+│  Player encoder     │   │                    │
 │  construct layouts  │   │                    │
 └──────────┬──────────┘   └────────────────────┘
            │
@@ -31,6 +32,7 @@ Editing APIs remain stubs and raise until Phase 5.
 │ Domain Models       │
 │  AnalysisReport,    │
 │  PlayerParseResult, │
+│  BytePatch / Txn,   │
 │  Annotation graph,  │
 │  PatternSet, Packs, │
 │  Player / Team / …  │
@@ -45,13 +47,15 @@ Editing APIs remain stubs and raise until Phase 5.
 4. **Plugins** receive a `PluginContext` with services; they must not monkey-patch core parsers.
 5. **No global mutable roster state** outside `ServiceContainer` / explicit services.
 6. **Confirmed layouts only** — construct defs require `docs/known_offsets.md` evidence.
-7. **Viewer is read-only** — Teams/Coaches tabs stay empty until parsers exist; no writes until Phase 5.
+7. **Writes go through `EditService`** — equal-length patches, optional transactions, undo stacks, and `.bak` on save. Teams/Coaches stay empty until parsers exist.
 
 ## Key types
 
 | Model | Purpose |
 |---|---|
-| `RosterFile` | Loaded bytes + optional analysis / players (read-only until Phase 5) |
+| `RosterFile` | Loaded bytes + optional analysis / players; writable when unlocked |
+| `BytePatch` / `EditTransaction` | Equal-length replacements grouped for undo |
+| `PlayerFieldEdit` | Validated Name / OVR / Height mutation |
 | `AnalysisReport` | File info, regions, strings, structures, pointers |
 | `DetectedStructure` | Hypothesized table with confidence |
 | `PlayerParseResult` | Confirmed table parse → `list[Player]` |
@@ -61,13 +65,15 @@ Editing APIs remain stubs and raise until Phase 5.
 | `BytePattern` / `FieldHint` / `PatternSet` | Hex wildcard signature language |
 | `SignatureMatch` | Pattern hit in roster bytes |
 | `FindingPack` | Portable annotations + patterns for collaboration |
-| `Player`, `Team`, … | Domain entities (`Player` shown in RosterDock) |
+| `Player`, `Team`, … | Domain entities (`Player` shown/edited in RosterDock) |
 
-## Roster Viewer flow
+## Roster Editor flow
 
 1. Open / Analyze → `PlayerService.try_parse`
-2. `RosterDock.set_result(PlayerParseResult)` fills the Players grid
-3. Double-click → `HexViewer.select_range(raw_offset, raw_length)`
+2. **Enable Editing** → `EditService.enable_editing` (clears read-only)
+3. Roster dock edit → `EditService.edit_player` → construct field patches
+4. Hex view refreshes from mutated bytes; undo/redo walk the transaction stack
+5. **Save** → timestamped `.bak` then atomic-ish overwrite of the `.ros`
 
 ## Dependency injection
 
@@ -77,7 +83,7 @@ Editing APIs remain stubs and raise until Phase 5.
 ## Extensibility
 
 - New scanners → `app/parser` + tests
-- New confirmed layouts → `app/parser/layouts/` + `construct_defs.py` + known_offsets
+- New confirmed layouts → `app/parser/layouts/` + `construct_defs.py` + encoder + known_offsets
 - New byte patterns → YAML/JSON `PatternSet` files or `app/patterns/`
 - New export formats → `ReportService` / `FindingPackService`
 - New AI backends → implement `AIProvider`, register in `AIProviderRegistry`

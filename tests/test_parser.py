@@ -53,8 +53,17 @@ def test_roster_file_read_only(fixtures_dir: Path) -> None:
     assert roster.read_only
     assert roster.size > 0
     assert roster.u8(0) == ord("R")
-    with pytest.raises(NotImplementedError):
+    from app.models.edits import EditError, EditErrorCode
+
+    with pytest.raises(EditError) as exc:
         roster.write_bytes(0, b"X")
+    assert exc.value.code == EditErrorCode.READ_ONLY
+
+    roster.enable_editing()
+    previous = roster.write_bytes(0, b"TEST")
+    assert previous == b"ROS\x00"
+    assert roster.data[0:4] == b"TEST"
+    assert roster.dirty
 
 
 def test_analyze_service_attaches_report(fixtures_dir: Path) -> None:
