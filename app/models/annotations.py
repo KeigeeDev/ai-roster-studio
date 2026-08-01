@@ -1,4 +1,4 @@
-"""Reverse-engineering annotations: bookmarks, labels, notes, field guesses."""
+"""Reverse-engineering annotations: bookmarks, labels, notes, field guesses, relations."""
 
 from __future__ import annotations
 
@@ -25,6 +25,14 @@ class AnnotationKind(StrEnum):
     FIELD_GUESS = "field_guess"
 
 
+class RelationKind(StrEnum):
+    CONTAINS = "contains"
+    POINTS_TO = "points_to"
+    RELATED_TO = "related_to"
+    EVIDENCES = "evidences"
+    CONTRADICTS = "contradicts"
+
+
 class Annotation(BaseModel):
     """Base annotation attached to an offset range in a roster file."""
 
@@ -39,6 +47,7 @@ class Annotation(BaseModel):
     updated_at: datetime = Field(default_factory=_utcnow)
     tags: list[str] = Field(default_factory=list)
     meta: dict[str, Any] = Field(default_factory=dict)
+    parent_id: str | None = None
 
 
 class Bookmark(Annotation):
@@ -66,3 +75,14 @@ class FieldGuess(Annotation):
     guessed_type: str = "unknown"  # u8, u16, u32, i32, f32, string, pointer, ...
     endianness: str = "little"
     confidence: float = Field(default=0.5, ge=0.0, le=1.0)
+
+
+class AnnotationRelation(BaseModel):
+    """Directed edge between two annotations in the RE graph."""
+
+    id: str = Field(default_factory=_new_id)
+    from_id: str
+    to_id: str
+    kind: RelationKind = RelationKind.RELATED_TO
+    note: str = ""
+    created_at: datetime = Field(default_factory=_utcnow)

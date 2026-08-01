@@ -1,4 +1,4 @@
-"""Bookmark / label / note / field-guess dialogs."""
+"""Bookmark / label / note / field-guess / link dialogs."""
 
 from __future__ import annotations
 
@@ -12,11 +12,14 @@ from PySide6.QtWidgets import (
     QSpinBox,
     QTextEdit,
     QVBoxLayout,
+    QWidget,
 )
+
+from app.models.annotations import Annotation, RelationKind
 
 
 class BookmarkDialog(QDialog):
-    def __init__(self, offset: int, parent=None) -> None:
+    def __init__(self, offset: int, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Add Bookmark")
         self.title_edit = QLineEdit(f"Bookmark 0x{offset:X}")
@@ -45,7 +48,7 @@ class BookmarkDialog(QDialog):
 
 
 class FieldGuessDialog(QDialog):
-    def __init__(self, offset: int, parent=None) -> None:
+    def __init__(self, offset: int, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Field Guess")
         self.offset_spin = QSpinBox()
@@ -78,3 +81,50 @@ class FieldGuessDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.addLayout(form)
         layout.addWidget(buttons)
+
+
+class LinkAnnotationsDialog(QDialog):
+    """Create a directed relation between two existing annotations."""
+
+    def __init__(
+        self, annotations: list[Annotation], parent: QWidget | None = None
+    ) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Link Annotations")
+        self._annotations = annotations
+
+        self.from_box = QComboBox()
+        self.to_box = QComboBox()
+        for a in annotations:
+            label = f"0x{a.offset:08X} [{a.kind.value}] {a.title or a.id[:8]}"
+            self.from_box.addItem(label, a.id)
+            self.to_box.addItem(label, a.id)
+
+        self.kind_box = QComboBox()
+        for kind in RelationKind:
+            self.kind_box.addItem(kind.value, kind.value)
+
+        self.note_edit = QLineEdit()
+
+        form = QFormLayout()
+        form.addRow("From", self.from_box)
+        form.addRow("To", self.to_box)
+        form.addRow("Relation", self.kind_box)
+        form.addRow("Note", self.note_edit)
+
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+        )
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout = QVBoxLayout(self)
+        layout.addLayout(form)
+        layout.addWidget(buttons)
+
+    def values(self) -> tuple[str, str, str, str]:
+        return (
+            str(self.from_box.currentData()),
+            str(self.to_box.currentData()),
+            str(self.kind_box.currentData()),
+            self.note_edit.text().strip(),
+        )

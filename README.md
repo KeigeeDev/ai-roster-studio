@@ -3,7 +3,7 @@
 Professional open-source desktop toolkit for inspecting, reverse-engineering, and
 (eventually) editing NBA 2K14 `.ROS` roster files.
 
-**Phase 1 — Roster Inspector** is shipping now. Editing is intentionally disabled.
+**Phase 2 — Reverse Engineering Toolkit** is shipping now. Editing is intentionally disabled.
 
 ## Philosophy
 
@@ -15,7 +15,7 @@ Treat this like Wireshark + HxD + Cheat Engine + Visual Studio for roster binari
 - Features grow as plugins
 - Every scanner has tests
 
-## Features (Phase 1)
+## Features (Phase 2)
 
 | Feature | Status |
 |---|---|
@@ -26,6 +26,10 @@ Treat this like Wireshark + HxD + Cheat Engine + Visual Studio for roster binari
 | String extractor (ASCII + UTF-16) | Done |
 | Diff viewer (A vs B) | Done |
 | Bookmarks / labels / notes / field guesses | Done |
+| Annotation graph (parent/child + relations) | Done |
+| Hex wildcard pattern language | Done |
+| Signature scanner + Signatures dock | Done |
+| Collaborative finding packs (`.rpack.json`) | Done |
 | Export Markdown / JSON / CSV / HTML | Done |
 | Command palette (`Ctrl+Shift+P`) | Done |
 | AI provider interface (Claude, OpenAI, Gemini, Codex, Ollama, LM Studio) | Done |
@@ -34,7 +38,7 @@ Treat this like Wireshark + HxD + Cheat Engine + Visual Studio for roster binari
 
 ## Tech stack
 
-Python 3.13+, PySide6, Pydantic, construct, numpy, pandas, msgspec, Rich, pytest, ruff, mypy, uv. Built-in dark Fusion theme.
+Python 3.13+, PySide6, Pydantic, construct, numpy, pandas, msgspec, PyYAML, Rich, pytest, ruff, mypy, uv. Built-in dark Fusion theme.
 
 ## Quick start
 
@@ -65,8 +69,9 @@ Parser Layer  →  Domain Models  →  Services  →  UI
 | Package | Role |
 |---|---|
 | `app/binary` | Low-level hashing, entropy, region heuristics |
-| `app/parser` | Analyzer, string extractor, structure detector |
-| `app/models` | Pydantic domain models (analysis + future entities) |
+| `app/parser` | Analyzer, strings, structures, patterns, signatures |
+| `app/patterns` | Builtin hypothesis pattern sets (YAML) |
+| `app/models` | Pydantic domain models (analysis + RE + future entities) |
 | `app/services` | Orchestration + DI container |
 | `app/ai` | Provider registry / CLI+HTTP backends |
 | `app/plugins` | Installable feature modules |
@@ -76,7 +81,8 @@ See `docs/architecture.md` for details.
 
 ## Command palette
 
-`Ctrl+Shift+P` — Open Roster, Analyze, Compare, Bookmark, Export, Run AI, Generate Report, …
+`Ctrl+Shift+P` — Open Roster, Analyze, Compare, Bookmark, Link Annotations,
+Scan Signatures, Export/Import Finding Pack, Run AI, …
 
 ## AI
 
@@ -86,8 +92,8 @@ AI responses are structured JSON and never write parser code.
 
 ## Roadmap
 
-1. Roster Inspector ← **you are here**
-2. Reverse Engineering Toolkit
+1. Roster Inspector
+2. Reverse Engineering Toolkit ← **you are here**
 3. Player Parser
 4. Roster Viewer
 5. Roster Editor

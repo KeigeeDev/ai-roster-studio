@@ -7,11 +7,18 @@ Confirmed structures belong in docs/known_offsets.md once validated.
 from __future__ import annotations
 
 from app.parser.analyzer import RosterAnalyzer
+from app.parser.patterns import compile_hex_pattern, compile_pattern, load_pattern_set
+from app.parser.signatures import SignatureMatch, SignatureScanner
 from app.parser.strings import StringExtractor
 from app.parser.structures import StructureDetector
 
 __all__ = [
     "RosterAnalyzer",
+    "SignatureMatch",
+    "SignatureScanner",
     "StringExtractor",
     "StructureDetector",
+    "compile_hex_pattern",
+    "compile_pattern",
+    "load_pattern_set",
 ]

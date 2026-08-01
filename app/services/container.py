@@ -10,8 +10,10 @@ from app.plugins.manager import PluginManager
 from app.services.analysis_service import AnalysisService
 from app.services.annotation_service import AnnotationService
 from app.services.diff_service import DiffService
+from app.services.finding_pack_service import FindingPackService
 from app.services.report_service import ReportService
 from app.services.roster_service import RosterService
+from app.services.signature_service import SignatureService
 
 
 @dataclass
@@ -23,6 +25,8 @@ class ServiceContainer:
     analysis_service: AnalysisService = field(init=False)
     diff_service: DiffService = field(default_factory=DiffService)
     annotation_service: AnnotationService = field(default_factory=AnnotationService)
+    signature_service: SignatureService = field(default_factory=SignatureService)
+    finding_pack_service: FindingPackService = field(default_factory=FindingPackService)
     report_service: ReportService = field(default_factory=ReportService)
     ai_registry: AIProviderRegistry = field(default_factory=AIProviderRegistry)
     plugin_manager: PluginManager = field(default_factory=PluginManager)

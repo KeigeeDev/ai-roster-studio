@@ -18,7 +18,15 @@ from app.models.analysis import (
     StringEntry,
     UnknownRegion,
 )
-from app.models.annotations import Annotation, Bookmark, FieldGuess, Label, Note
+from app.models.annotations import (
+    Annotation,
+    AnnotationRelation,
+    Bookmark,
+    FieldGuess,
+    Label,
+    Note,
+    RelationKind,
+)
 from app.models.diff import ByteDiff, DiffHunk, DiffKind, DiffReport
 from app.models.entities import (
     Accessory,
@@ -40,6 +48,8 @@ from app.models.entities import (
     Team,
     Tendencies,
 )
+from app.models.finding_pack import FindingPack
+from app.models.patterns import BytePattern, FieldHint, PatternSet
 from app.models.roster_file import RosterFile
 
 __all__ = [
@@ -47,10 +57,12 @@ __all__ = [
     "AnalysisReport",
     "Animation",
     "Annotation",
+    "AnnotationRelation",
     "Arena",
     "Badge",
     "Bookmark",
     "ByteDiff",
+    "BytePattern",
     "Coach",
     "Contract",
     "Cyberface",
@@ -60,11 +72,14 @@ __all__ = [
     "DiffReport",
     "Endianness",
     "FieldGuess",
+    "FieldHint",
     "FileInfo",
+    "FindingPack",
     "Label",
     "Note",
     "NullRegion",
     "NumericRegion",
+    "PatternSet",
     "Playbook",
     "Player",
     "PointerCandidate",
@@ -72,6 +87,7 @@ __all__ = [
     "Potential",
     "Ratings",
     "RegionKind",
+    "RelationKind",
     "RosterFile",
     "RosterSlot",
     "Salary",
