@@ -6,6 +6,8 @@ NBA 2K14 Roster Studio is a long-lived reverse-engineering and editing platform.
 Phase 7 ships a **Plugin Marketplace**: local catalog discover/install/enable for
 domain editor stubs (cyberface, shoes, portraits, draft, jersey, coach).
 
+Standalone packaging (PyInstaller onedir): see `docs/packaging.md`.
+
 ## Layering
 
 ```

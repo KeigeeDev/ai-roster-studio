@@ -34,6 +34,7 @@ dev = [
     "pytest-cov>=6.0.0",
     "ruff>=0.9.0",
     "mypy>=1.14.0",
+    "pyinstaller>=6.21.0",
 ]
 
 [project.scripts]

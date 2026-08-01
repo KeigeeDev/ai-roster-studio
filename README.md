@@ -63,7 +63,26 @@ uv run pytest
 
 # Launch the Inspector / Editor
 uv run python main.py
+# or, after sync: uv run nba2k14-roster-studio
 ```
+
+## Standalone app
+
+Build a redistributeable onedir bundle with PyInstaller (no Python install required on the target machine):
+
+```bash
+uv sync --all-extras
+uv run python scripts/build_standalone.py --clean
+```
+
+Output:
+
+| Platform | Binary |
+|---|---|
+| Linux / macOS | `dist/NBA2K14-Roster-Studio/NBA2K14-Roster-Studio` |
+| Windows | `dist/NBA2K14-Roster-Studio/NBA2K14-Roster-Studio.exe` |
+
+Zip the entire `dist/NBA2K14-Roster-Studio/` folder to share. The build must be run on the same OS family you distribute for (cross-OS binaries are not produced). Spec: `NBA2K14-Roster-Studio.spec`.
 
 ## Architecture
 
