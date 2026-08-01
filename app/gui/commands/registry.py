@@ -24,6 +24,7 @@ CMD_EXPORT_PACK = "re.export_pack"
 CMD_IMPORT_PACK = "re.import_pack"
 CMD_PARSE_PLAYERS = "roster.parse_players"
 CMD_EXPORT_PLAYERS = "roster.export_players"
+CMD_FOCUS_ROSTER = "roster.focus_viewer"
 
 
 def default_commands() -> list[Command]:
@@ -32,6 +33,7 @@ def default_commands() -> list[Command]:
         Command(CMD_OPEN_SECONDARY, "Open Roster B (Diff)", "", "compare secondary"),
         Command(CMD_ANALYZE, "Analyze", "Ctrl+Shift+A", "scan structure"),
         Command(CMD_PARSE_PLAYERS, "Parse Players", "Ctrl+Shift+Y", "player construct"),
+        Command(CMD_FOCUS_ROSTER, "Show Roster Viewer", "Ctrl+Shift+R", "players grid dock"),
         Command(CMD_EXPORT_PLAYERS, "Export Players JSON", "", "player parse json"),
         Command(CMD_COMPARE, "Compare", "Ctrl+D", "diff"),
         Command(CMD_BOOKMARK, "Bookmark Current Offset", "Ctrl+B", "annotation"),

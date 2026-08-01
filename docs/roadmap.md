@@ -8,15 +8,16 @@ Open, analyze, hex view, structure detect, strings, diff, RE annotations, export
 
 Richer annotation graph, signature scanner, pattern language, collaborative finding packs.
 
-## Phase 3 — Player Parser (current)
+## Phase 3 — Player Parser
 
 Confirmed `synthetic_v1` player record layout via `construct` + Pydantic `Player`
 mapping; regression corpus against fixture builder. Real-game layouts land when
 `docs/known_offsets.md` gains validated proprietary evidence.
 
-## Phase 4 — Roster Viewer
+## Phase 4 — Roster Viewer (current)
 
-Read-only grid/tree of players, teams, coaches with filters and jump-to-hex.
+Read-only Roster dock: filterable players grid with jump-to-hex (`select_range`).
+Teams / Coaches tabs are empty-state placeholders until confirmed parsers exist.
 
 ## Phase 5 — Roster Editor
 
