@@ -30,7 +30,7 @@ class PluginContext:
 
 
 class Plugin(ABC):
-    """Base plugin. Core roster editing is Phase 5; marketplace editors are Phase 7."""
+    """Base plugin. Marketplace editors are installed via Phase 7 MarketplaceService."""
 
     manifest: PluginManifest
 

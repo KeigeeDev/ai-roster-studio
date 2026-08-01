@@ -31,6 +31,7 @@ CMD_SAVE_AS = "roster.save_as"
 CMD_UNDO = "roster.undo"
 CMD_REDO = "roster.redo"
 CMD_PROPOSE_AI_EDITS = "ai.propose_edits"
+CMD_MARKETPLACE = "plugins.marketplace"
 
 
 def default_commands() -> list[Command]:
@@ -57,6 +58,12 @@ def default_commands() -> list[Command]:
             "Propose AI Edits",
             "Ctrl+Shift+G",
             "ai edit approve patch",
+        ),
+        Command(
+            CMD_MARKETPLACE,
+            "Plugin Marketplace",
+            "Ctrl+Shift+M",
+            "plugins install enable marketplace",
         ),
         Command(CMD_SEARCH, "Focus Search", "Ctrl+F", "find hex"),
         Command(CMD_EXPORT_ANNOTATIONS, "Export Annotations JSON", "", "bookmarks notes"),

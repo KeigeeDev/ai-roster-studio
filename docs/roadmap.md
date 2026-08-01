@@ -25,11 +25,13 @@ Safe transactional writes, timestamped `.bak` backups, field validation, undo/re
 `RosterFile.write_bytes` enabled when editing is unlocked. Confirmed player fields
 (Name / OVR / Height) are editable in the Roster dock via `EditService`.
 
-## Phase 6 — AI Editing (current)
+## Phase 6 — AI Editing
 
 AI proposes structured edit ops (`set_player_field`, `replace_bytes`);
 **human approval is required** before `AIEditService.apply` writes via `EditService`.
 
-## Phase 7 — Plugin Marketplace
+## Phase 7 — Plugin Marketplace (current)
 
-Discover/install editors: cyberface, shoes, portraits, draft, jersey, coach, …
+Local catalog discover/install/enable for editor plugins: cyberface, shoes,
+portraits, draft, jersey, coach. Stubs reserve command-palette slots and do not
+invent proprietary offsets until `docs/known_offsets.md` is updated.

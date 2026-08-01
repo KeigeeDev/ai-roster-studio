@@ -37,6 +37,7 @@ from app.gui.commands.registry import (
     CMD_IMPORT_PACK,
     CMD_LINK_ANNOTATIONS,
     CMD_LOAD_PATTERNS,
+    CMD_MARKETPLACE,
     CMD_OPEN,
     CMD_OPEN_SECONDARY,
     CMD_PARSE_PLAYERS,
@@ -59,6 +60,7 @@ from app.gui.dialogs.annotation_dialogs import (
 from app.gui.docks.ai_dock import AIDock
 from app.gui.docks.analysis_dock import AnalysisDock
 from app.gui.docks.bookmarks_dock import BookmarksDock
+from app.gui.docks.marketplace_dock import MarketplaceDock
 from app.gui.docks.roster_dock import RosterDock
 from app.gui.docks.signatures_dock import SignaturesDock
 from app.gui.docks.strings_dock import StringsDock
@@ -67,6 +69,7 @@ from app.gui.widgets.command_palette import CommandPalette
 from app.gui.widgets.diff_viewer import DiffViewer
 from app.gui.widgets.hex_viewer import HexViewer
 from app.gui.widgets.search_bar import SearchBar
+from app.marketplace.models import MarketplaceError
 from app.models.ai_edits import AIEditError
 from app.models.edits import EditError, PlayerFieldEdit
 from app.plugins.base import PluginContext
@@ -118,6 +121,7 @@ class MainWindow(QMainWindow):
         self.bookmarks_dock_w = BookmarksDock()
         self.signatures_dock_w = SignaturesDock()
         self.roster_dock_w = RosterDock()
+        self.marketplace_dock_w = MarketplaceDock()
         self.ai_dock_w = AIDock(self.container.ai_registry)
 
         self._dock_widgets: dict[str, QDockWidget] = {}
@@ -128,6 +132,7 @@ class MainWindow(QMainWindow):
             ("Strings", self.strings_dock_w, Qt.DockWidgetArea.BottomDockWidgetArea),
             ("Roster", self.roster_dock_w, Qt.DockWidgetArea.LeftDockWidgetArea),
             ("Bookmarks", self.bookmarks_dock_w, Qt.DockWidgetArea.LeftDockWidgetArea),
+            ("Marketplace", self.marketplace_dock_w, Qt.DockWidgetArea.RightDockWidgetArea),
             ("AI Assistant", self.ai_dock_w, Qt.DockWidgetArea.LeftDockWidgetArea),
         ):
             dock = QDockWidget(title, self)
@@ -152,6 +157,12 @@ class MainWindow(QMainWindow):
         self.roster_dock_w.jumpRequested.connect(self._jump_roster_record)
         self.roster_dock_w.playerEdited.connect(self._on_player_edited)
         self.ai_dock_w.proposeEditsRequested.connect(self.propose_ai_edits)
+        self.marketplace_dock_w.installRequested.connect(self._marketplace_install)
+        self.marketplace_dock_w.uninstallRequested.connect(self._marketplace_uninstall)
+        self.marketplace_dock_w.enableRequested.connect(self._marketplace_enable)
+        self.marketplace_dock_w.disableRequested.connect(self._marketplace_disable)
+        self.marketplace_dock_w.statusRequested.connect(self._marketplace_status)
+        self.marketplace_dock_w.refreshRequested.connect(self._refresh_marketplace)
 
     def _init_ribbon(self) -> None:
         """Ribbon-style toolbar groups for primary actions."""
@@ -168,6 +179,7 @@ class MainWindow(QMainWindow):
             ("Save", self.save_roster, "Ctrl+S"),
             ("Undo", self.undo_edit, "Ctrl+Z"),
             ("AI Edit", self.propose_ai_edits, "Ctrl+Shift+G"),
+            ("Plugins", self.show_marketplace, "Ctrl+Shift+M"),
             ("Compare", self.compare_rosters, "Ctrl+D"),
             ("Bookmark", self.add_bookmark, "Ctrl+B"),
             ("Signatures", self.scan_signatures, None),
@@ -213,6 +225,11 @@ class MainWindow(QMainWindow):
         edit_menu.addAction("Enable Editing", self.enable_editing, "Ctrl+Shift+E")
         edit_menu.addAction("Propose AI Edits…", self.propose_ai_edits, "Ctrl+Shift+G")
 
+        plugins_menu = self.menuBar().addMenu("&Plugins")
+        plugins_menu.addAction(
+            "Marketplace…", self.show_marketplace, "Ctrl+Shift+M"
+        )
+
         tools = self.menuBar().addMenu("&Tools")
         tools.addAction("Analyze", self.analyze_roster)
         tools.addAction("Parse Players", self.parse_players, "Ctrl+Shift+Y")
@@ -257,6 +274,67 @@ class MainWindow(QMainWindow):
         self.container.plugin_manager.discover_builtin()
         ctx = PluginContext(services=self.container)
         self.container.plugin_manager.activate_all(ctx)
+        market = self.container.marketplace_service
+        market.set_context(ctx)
+        market.restore_installed()
+        self._refresh_marketplace()
+
+    def show_marketplace(self) -> None:
+        dock = self._dock_widgets.get("Marketplace")
+        if dock is None:
+            return
+        dock.show()
+        dock.raise_()
+        self._refresh_marketplace()
+
+    def _refresh_marketplace(self) -> None:
+        self.marketplace_dock_w.set_listings(
+            self.container.marketplace_service.listings()
+        )
+
+    def _marketplace_install(self, plugin_id: str) -> None:
+        try:
+            self.container.marketplace_service.install(plugin_id)
+        except MarketplaceError as exc:
+            QMessageBox.warning(self, "Install failed", str(exc))
+            return
+        self._refresh_marketplace()
+        self.statusBar().showMessage(f"Installed plugin {plugin_id}", 5000)
+
+    def _marketplace_uninstall(self, plugin_id: str) -> None:
+        try:
+            self.container.marketplace_service.uninstall(plugin_id)
+        except MarketplaceError as exc:
+            QMessageBox.warning(self, "Uninstall failed", str(exc))
+            return
+        self._refresh_marketplace()
+        self.statusBar().showMessage(f"Uninstalled plugin {plugin_id}", 5000)
+
+    def _marketplace_enable(self, plugin_id: str) -> None:
+        try:
+            self.container.marketplace_service.enable(plugin_id)
+        except MarketplaceError as exc:
+            QMessageBox.warning(self, "Enable failed", str(exc))
+            return
+        self._refresh_marketplace()
+        self.statusBar().showMessage(f"Enabled plugin {plugin_id}", 4000)
+
+    def _marketplace_disable(self, plugin_id: str) -> None:
+        try:
+            self.container.marketplace_service.disable(plugin_id)
+        except MarketplaceError as exc:
+            QMessageBox.warning(self, "Disable failed", str(exc))
+            return
+        self._refresh_marketplace()
+        self.statusBar().showMessage(f"Disabled plugin {plugin_id}", 4000)
+
+    def _marketplace_status(self, plugin_id: str) -> None:
+        try:
+            msg = self.container.marketplace_service.status_message(plugin_id)
+        except MarketplaceError as exc:
+            QMessageBox.warning(self, "Plugin status", str(exc))
+            return
+        QMessageBox.information(self, "Plugin status", msg)
 
     # -------------------------------------------------------------- actions
 
@@ -891,6 +969,7 @@ class MainWindow(QMainWindow):
             CMD_GENERATE_REPORT: self.export_analysis,
             CMD_RUN_AI: self.run_ai,
             CMD_PROPOSE_AI_EDITS: self.propose_ai_edits,
+            CMD_MARKETPLACE: self.show_marketplace,
             CMD_SEARCH: self.focus_search,
             CMD_EXPORT_ANNOTATIONS: self.export_annotations,
             CMD_IMPORT_ANNOTATIONS: self.import_annotations,
@@ -910,6 +989,14 @@ class MainWindow(QMainWindow):
                 "Look for repeated 32/64-byte strides and cross-check with string tables.\n"
                 "Bookmark candidates before trusting any structure name.",
             )
+        elif cmd_id.startswith("plugin.editor.") and cmd_id.endswith(".status"):
+            # marketplace stub editors: plugin.editor.<name>.status
+            parts = cmd_id.split(".")
+            if len(parts) >= 4:
+                catalog_id = f"editor.{parts[2]}"
+                self._marketplace_status(catalog_id)
+            else:
+                QMessageBox.information(self, "Plugin", f"Unknown plugin command: {cmd_id}")
 
     def show_about(self) -> None:
         QMessageBox.about(
@@ -919,8 +1006,8 @@ class MainWindow(QMainWindow):
             f"<p>{__phase__} v{__version__}</p>"
             "<p>Professional roster inspection, reverse-engineering, and "
             "safe editing toolkit for NBA 2K14 .ROS files.</p>"
-            "<p>Phase 6: AI proposes structured edit ops; human approval is "
-            "required before any write.</p>",
+            "<p>Phase 7: Plugin Marketplace discovers and installs stub editors "
+            "(cyberface, shoes, portraits, draft, jersey, coach) locally.</p>",
         )
 
     # --------------------------------------------------------------- events
