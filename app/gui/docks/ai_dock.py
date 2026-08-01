@@ -1,10 +1,11 @@
-"""AI assistant dock — provider switch + structured JSON results."""
+"""AI assistant dock — provider switch, analyze, and propose-edits entry points."""
 
 from __future__ import annotations
 
 import contextlib
 import json
 
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
@@ -20,7 +21,11 @@ from app.ai.registry import AIProviderRegistry
 
 
 class AIDock(QWidget):
-    def __init__(self, registry: AIProviderRegistry, parent=None) -> None:
+    """Analyze via provider; Propose Edits emits a signal for MainWindow approval flow."""
+
+    proposeEditsRequested = Signal(str)  # prompt text
+
+    def __init__(self, registry: AIProviderRegistry, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.registry = registry
         self.provider_box = QComboBox()
@@ -28,11 +33,11 @@ class AIDock(QWidget):
         self.provider_box.currentIndexChanged.connect(self._on_provider)
         self.prompt = QPlainTextEdit()
         self.prompt.setPlaceholderText(
-            'Ask: "Analyze this roster." / "Find player structures." / '
-            '"Guess what this offset stores."'
+            'Ask: "Analyze this roster." / "Propose raising Player000 OVR to 95."'
         )
         self.prompt.setMaximumHeight(100)
         self.run_btn = QPushButton("Run AI")
+        self.propose_btn = QPushButton("Propose Edits")
         self.output = QPlainTextEdit()
         self.output.setReadOnly(True)
         self.status = QLabel("")
@@ -41,6 +46,7 @@ class AIDock(QWidget):
         top.addWidget(QLabel("Provider"))
         top.addWidget(self.provider_box, 1)
         top.addWidget(self.run_btn)
+        top.addWidget(self.propose_btn)
 
         layout = QVBoxLayout(self)
         layout.addLayout(top)
@@ -49,10 +55,14 @@ class AIDock(QWidget):
         layout.addWidget(self.status)
 
         self.run_btn.clicked.connect(self._run)
-        self._context: dict = {}
+        self.propose_btn.clicked.connect(self._propose)
+        self._context: dict[str, object] = {}
 
-    def set_context(self, context: dict) -> None:
+    def set_context(self, context: dict[str, object]) -> None:
         self._context = context
+
+    def show_proposal_json(self, data: dict[str, object]) -> None:
+        self.output.setPlainText(json.dumps(data, indent=2, default=str))
 
     def _reload_providers(self) -> None:
         self.provider_box.clear()
@@ -61,7 +71,6 @@ class AIDock(QWidget):
             if not p["available"]:
                 label = f"{label} (unavailable)"
             self.provider_box.addItem(str(label), p["name"])
-        # Select active
         idx = self.provider_box.findData(self.registry.active_name)
         if idx >= 0:
             self.provider_box.setCurrentIndex(idx)
@@ -83,3 +92,9 @@ class AIDock(QWidget):
         else:
             self.output.setPlainText(resp.error or resp.raw_text or "Failed")
             self.status.setText(f"Error via {resp.provider}")
+
+    def _propose(self) -> None:
+        text = self.prompt.toPlainText().strip() or (
+            "Propose safe player field edits for this roster."
+        )
+        self.proposeEditsRequested.emit(text)

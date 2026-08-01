@@ -40,6 +40,7 @@ from app.gui.commands.registry import (
     CMD_OPEN,
     CMD_OPEN_SECONDARY,
     CMD_PARSE_PLAYERS,
+    CMD_PROPOSE_AI_EDITS,
     CMD_REDO,
     CMD_RUN_AI,
     CMD_SAVE,
@@ -49,6 +50,7 @@ from app.gui.commands.registry import (
     CMD_UNDO,
     default_commands,
 )
+from app.gui.dialogs.ai_edit_dialog import AIEditApprovalDialog
 from app.gui.dialogs.annotation_dialogs import (
     BookmarkDialog,
     FieldGuessDialog,
@@ -65,6 +67,7 @@ from app.gui.widgets.command_palette import CommandPalette
 from app.gui.widgets.diff_viewer import DiffViewer
 from app.gui.widgets.hex_viewer import HexViewer
 from app.gui.widgets.search_bar import SearchBar
+from app.models.ai_edits import AIEditError
 from app.models.edits import EditError, PlayerFieldEdit
 from app.plugins.base import PluginContext
 from app.services.container import ServiceContainer
@@ -148,6 +151,7 @@ class MainWindow(QMainWindow):
             w.jumpRequested.connect(self.hex_viewer.jump_to)
         self.roster_dock_w.jumpRequested.connect(self._jump_roster_record)
         self.roster_dock_w.playerEdited.connect(self._on_player_edited)
+        self.ai_dock_w.proposeEditsRequested.connect(self.propose_ai_edits)
 
     def _init_ribbon(self) -> None:
         """Ribbon-style toolbar groups for primary actions."""
@@ -163,6 +167,7 @@ class MainWindow(QMainWindow):
             ("Edit", self.enable_editing, "Ctrl+Shift+E"),
             ("Save", self.save_roster, "Ctrl+S"),
             ("Undo", self.undo_edit, "Ctrl+Z"),
+            ("AI Edit", self.propose_ai_edits, "Ctrl+Shift+G"),
             ("Compare", self.compare_rosters, "Ctrl+D"),
             ("Bookmark", self.add_bookmark, "Ctrl+B"),
             ("Signatures", self.scan_signatures, None),
@@ -206,6 +211,7 @@ class MainWindow(QMainWindow):
         edit_menu.addAction("Redo", self.redo_edit, "Ctrl+Shift+Z")
         edit_menu.addSeparator()
         edit_menu.addAction("Enable Editing", self.enable_editing, "Ctrl+Shift+E")
+        edit_menu.addAction("Propose AI Edits…", self.propose_ai_edits, "Ctrl+Shift+G")
 
         tools = self.menuBar().addMenu("&Tools")
         tools.addAction("Analyze", self.analyze_roster)
@@ -768,6 +774,86 @@ class MainWindow(QMainWindow):
             self.ai_dock_w.prompt.setPlainText("Analyze this roster. Detect likely tables.")
         self.ai_dock_w._run()
 
+    def propose_ai_edits(self, prompt: object = None) -> None:
+        """Ask AI for structured ops, then require human approval before write.
+
+        ``prompt`` may be a ``str`` (from the AI dock) or a ``bool`` (Qt triggered).
+        """
+        roster = self.container.roster_service.current
+        if roster is None:
+            QMessageBox.information(self, "Propose AI Edits", "Open a roster first.")
+            return
+        if roster.player_parse is None:
+            self.parse_players(silent=True)
+        text = prompt.strip() if isinstance(prompt, str) else ""
+        if not text:
+            text = self.ai_dock_w.prompt.toPlainText().strip()
+        if not text:
+            text = (
+                "Propose safe player field edits for this roster. "
+                "Prefer set_player_field ops for name/overall/height_inches."
+            )
+        self.statusBar().showMessage("Requesting AI edit proposal…")
+        try:
+            proposal = self.container.ai_edit_service.propose(roster, text)
+        except AIEditError as exc:
+            QMessageBox.warning(self, "Propose AI Edits", str(exc))
+            return
+
+        self.ai_dock_w.show_proposal_json(
+            {
+                "proposal_id": proposal.proposal_id,
+                "provider": proposal.provider,
+                "summary": proposal.summary,
+                "confidence": proposal.confidence,
+                "ops": [op.model_dump(mode="json") for op in proposal.ops],
+                "warnings": proposal.warnings,
+            }
+        )
+        self.ai_dock_w.status.setText(
+            f"Proposal {proposal.proposal_id} via {proposal.provider} — awaiting approval"
+        )
+
+        if proposal.empty:
+            QMessageBox.information(
+                self,
+                "Propose AI Edits",
+                "AI returned no usable ops.\n" + "\n".join(proposal.warnings[:5]),
+            )
+            return
+
+        dlg = AIEditApprovalDialog(proposal, self)
+        if dlg.exec() != dlg.DialogCode.Accepted:
+            self.container.ai_edit_service.reject(proposal)
+            self.statusBar().showMessage("AI edit proposal rejected", 4000)
+            return
+
+        selected = dlg.selected_op_ids()
+        if not selected:
+            QMessageBox.information(
+                self, "Propose AI Edits", "No ops selected — nothing applied."
+            )
+            return
+
+        try:
+            txn = self.container.ai_edit_service.apply(
+                roster,
+                proposal,
+                human_approved=True,
+                op_ids=selected,
+            )
+        except (AIEditError, EditError) as exc:
+            QMessageBox.critical(self, "Apply AI Edits failed", str(exc))
+            return
+
+        self._refresh_after_edit(roster)
+        self.roster_dock_w.set_editing_enabled(not roster.read_only)
+        self.statusBar().showMessage(
+            f"Applied {len(txn.patches)} AI patch(es) "
+            f"from proposal {proposal.proposal_id}",
+            7000,
+        )
+
     def focus_search(self) -> None:
         self.tabs.setCurrentIndex(0)
         self.search_bar.query.setFocus()
@@ -804,6 +890,7 @@ class MainWindow(QMainWindow):
             CMD_EXPORT: self.export_analysis,
             CMD_GENERATE_REPORT: self.export_analysis,
             CMD_RUN_AI: self.run_ai,
+            CMD_PROPOSE_AI_EDITS: self.propose_ai_edits,
             CMD_SEARCH: self.focus_search,
             CMD_EXPORT_ANNOTATIONS: self.export_annotations,
             CMD_IMPORT_ANNOTATIONS: self.import_annotations,
@@ -832,8 +919,8 @@ class MainWindow(QMainWindow):
             f"<p>{__phase__} v{__version__}</p>"
             "<p>Professional roster inspection, reverse-engineering, and "
             "safe editing toolkit for NBA 2K14 .ROS files.</p>"
-            "<p>Phase 5 enables transactional writes with backups and undo "
-            "for confirmed layouts (synthetic_v1).</p>",
+            "<p>Phase 6: AI proposes structured edit ops; human approval is "
+            "required before any write.</p>",
         )
 
     # --------------------------------------------------------------- events
