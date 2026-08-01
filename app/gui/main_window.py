@@ -30,6 +30,7 @@ from app.gui.commands.registry import (
     CMD_EXPORT_ANNOTATIONS,
     CMD_EXPORT_PACK,
     CMD_EXPORT_PLAYERS,
+    CMD_FOCUS_ROSTER,
     CMD_GENERATE_REPORT,
     CMD_IMPORT_ANNOTATIONS,
     CMD_IMPORT_PACK,
@@ -51,6 +52,7 @@ from app.gui.dialogs.annotation_dialogs import (
 from app.gui.docks.ai_dock import AIDock
 from app.gui.docks.analysis_dock import AnalysisDock
 from app.gui.docks.bookmarks_dock import BookmarksDock
+from app.gui.docks.roster_dock import RosterDock
 from app.gui.docks.signatures_dock import SignaturesDock
 from app.gui.docks.strings_dock import StringsDock
 from app.gui.docks.structures_dock import StructuresDock
@@ -106,13 +108,16 @@ class MainWindow(QMainWindow):
         self.strings_dock_w = StringsDock()
         self.bookmarks_dock_w = BookmarksDock()
         self.signatures_dock_w = SignaturesDock()
+        self.roster_dock_w = RosterDock()
         self.ai_dock_w = AIDock(self.container.ai_registry)
 
+        self._dock_widgets: dict[str, QDockWidget] = {}
         for title, widget, area in (
             ("Analysis", self.analysis_dock_w, Qt.DockWidgetArea.RightDockWidgetArea),
             ("Structures", self.structures_dock_w, Qt.DockWidgetArea.RightDockWidgetArea),
             ("Signatures", self.signatures_dock_w, Qt.DockWidgetArea.RightDockWidgetArea),
             ("Strings", self.strings_dock_w, Qt.DockWidgetArea.BottomDockWidgetArea),
+            ("Roster", self.roster_dock_w, Qt.DockWidgetArea.LeftDockWidgetArea),
             ("Bookmarks", self.bookmarks_dock_w, Qt.DockWidgetArea.LeftDockWidgetArea),
             ("AI Assistant", self.ai_dock_w, Qt.DockWidgetArea.LeftDockWidgetArea),
         ):
@@ -125,6 +130,7 @@ class MainWindow(QMainWindow):
                 | QDockWidget.DockWidgetFeature.DockWidgetClosable
             )
             self.addDockWidget(area, dock)
+            self._dock_widgets[title] = dock
 
         for w in (
             self.analysis_dock_w,
@@ -134,6 +140,7 @@ class MainWindow(QMainWindow):
             self.signatures_dock_w,
         ):
             w.jumpRequested.connect(self.hex_viewer.jump_to)
+        self.roster_dock_w.jumpRequested.connect(self._jump_roster_record)
 
     def _init_ribbon(self) -> None:
         """Ribbon-style toolbar groups for primary actions."""
@@ -183,6 +190,7 @@ class MainWindow(QMainWindow):
         tools = self.menuBar().addMenu("&Tools")
         tools.addAction("Analyze", self.analyze_roster)
         tools.addAction("Parse Players", self.parse_players, "Ctrl+Shift+Y")
+        tools.addAction("Show Roster Viewer", self.focus_roster, "Ctrl+Shift+R")
         tools.addAction("Compare", self.compare_rosters)
         tools.addAction("Command Palette…", self.show_command_palette, "Ctrl+Shift+P")
         tools.addAction("Search Everywhere…", self.focus_search, "Ctrl+F")
@@ -267,6 +275,7 @@ class MainWindow(QMainWindow):
         self.container.annotation_service.clear()
         self._refresh_bookmarks()
         self.signatures_dock_w.set_matches([])
+        self.roster_dock_w.clear()
         # Auto-analyze on open for inspector UX.
         self.analyze_roster()
 
@@ -302,11 +311,13 @@ class MainWindow(QMainWindow):
     def parse_players(self, *_args: object, silent: bool = False) -> None:
         roster = self.container.roster_service.current
         if roster is None:
+            self.roster_dock_w.clear()
             if not silent:
                 QMessageBox.information(self, "Parse Players", "Open a roster first.")
             return
         result = self.container.player_service.try_parse(roster)
         if result is None:
+            self.roster_dock_w.clear()
             if not silent:
                 QMessageBox.information(
                     self,
@@ -316,6 +327,7 @@ class MainWindow(QMainWindow):
                     "require validated offsets in docs/known_offsets.md.",
                 )
             return
+        self.roster_dock_w.set_result(result)
         sample = ", ".join(
             f"{p.index}:{p.last_name}({p.ratings.overall if p.ratings else '?'})"
             for p in result.players[:5]
@@ -332,6 +344,19 @@ class MainWindow(QMainWindow):
                 "Parse Players",
                 f"{msg}\n\nSample: {sample}",
             )
+
+    def focus_roster(self) -> None:
+        dock = self._dock_widgets.get("Roster")
+        if dock is None:
+            return
+        dock.show()
+        dock.raise_()
+        self.roster_dock_w.filter_edit.setFocus()
+
+    def _jump_roster_record(self, offset: int, length: int) -> None:
+        self.tabs.setCurrentIndex(0)
+        self.hex_viewer.select_range(offset, max(1, length))
+        self.status_offset.setText(f"Offset: 0x{offset:08X} len={length}")
 
     def export_players(self) -> None:
         roster = self.container.roster_service.current
@@ -619,6 +644,7 @@ class MainWindow(QMainWindow):
             CMD_ANALYZE: self.analyze_roster,
             CMD_PARSE_PLAYERS: self.parse_players,
             CMD_EXPORT_PLAYERS: self.export_players,
+            CMD_FOCUS_ROSTER: self.focus_roster,
             CMD_COMPARE: self.compare_rosters,
             CMD_BOOKMARK: self.add_bookmark,
             CMD_LINK_ANNOTATIONS: self.link_annotations,

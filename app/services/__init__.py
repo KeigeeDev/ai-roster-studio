@@ -7,7 +7,7 @@ from app.services.annotation_service import AnnotationService
 from app.services.container import ServiceContainer
 from app.services.diff_service import DiffService
 from app.services.finding_pack_service import FindingPackService
-from app.services.player_service import PlayerService
+from app.services.player_service import PlayerService, filter_players
 from app.services.report_service import ReportService
 from app.services.roster_service import RosterService
 from app.services.signature_service import SignatureService
@@ -22,4 +22,5 @@ __all__ = [
     "RosterService",
     "ServiceContainer",
     "SignatureService",
+    "filter_players",
 ]

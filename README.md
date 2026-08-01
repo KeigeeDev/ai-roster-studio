@@ -3,7 +3,7 @@
 Professional open-source desktop toolkit for inspecting, reverse-engineering, and
 (eventually) editing NBA 2K14 `.ROS` roster files.
 
-**Phase 3 — Player Parser** is shipping now. Editing remains intentionally disabled.
+**Phase 4 — Roster Viewer** is shipping now. Editing remains intentionally disabled.
 
 ## Philosophy
 
@@ -15,7 +15,7 @@ Treat this like Wireshark + HxD + Cheat Engine + Visual Studio for roster binari
 - Features grow as plugins
 - Every scanner has tests
 
-## Features (Phase 3)
+## Features (Phase 4)
 
 | Feature | Status |
 |---|---|
@@ -34,8 +34,10 @@ Treat this like Wireshark + HxD + Cheat Engine + Visual Studio for roster binari
 | Command palette (`Ctrl+Shift+P`) | Done |
 | AI provider interface (Claude, OpenAI, Gemini, Codex, Ollama, LM Studio) | Done |
 | Plugin system | Done (stub marketplace shape) |
-| **`construct` PlayerRecord + Pydantic `Player` mapping** | **Done (synthetic_v1)** |
-| **Player parse / export JSON** | **Done** |
+| `construct` PlayerRecord + Pydantic `Player` mapping | Done (synthetic_v1) |
+| Player parse / export JSON | Done |
+| **Roster Viewer dock (filterable players + jump-to-hex)** | **Done** |
+| Teams / Coaches viewer tabs | Placeholder (await confirmed parsers) |
 | Binary editing | Phase 5 — blocked on purpose |
 
 ## Tech stack
@@ -71,21 +73,21 @@ Parser Layer  →  Domain Models  →  Services  →  UI
 | Package | Role |
 |---|---|
 | `app/binary` | Low-level hashing, entropy, region heuristics |
-| `app/parser` | Analyzer, strings, structures, patterns, signatures, **player parser** |
+| `app/parser` | Analyzer, strings, structures, patterns, signatures, player parser |
 | `app/parser/layouts` | Confirmed layout profiles (`synthetic_v1`) |
 | `app/patterns` | Builtin hypothesis pattern sets (YAML) |
 | `app/models` | Pydantic domain models (analysis + RE + Player) |
 | `app/services` | Orchestration + DI container |
 | `app/ai` | Provider registry / CLI+HTTP backends |
 | `app/plugins` | Installable feature modules |
-| `app/gui` | PySide6 shell: docks, hex viewer, palette |
+| `app/gui` | PySide6 shell: docks (incl. **Roster**), hex viewer, palette |
 
 See `docs/architecture.md` for details.
 
 ## Command palette
 
-`Ctrl+Shift+P` — Open Roster, Analyze, **Parse Players**, Compare, Bookmark, Link Annotations,
-Scan Signatures, Export/Import Finding Pack, Run AI, …
+`Ctrl+Shift+P` — Open Roster, Analyze, Parse Players, **Show Roster Viewer**, Compare,
+Bookmark, Link Annotations, Scan Signatures, Export/Import Finding Pack, Run AI, …
 
 ## AI
 
@@ -97,8 +99,8 @@ AI responses are structured JSON and never write parser code.
 
 1. Roster Inspector
 2. Reverse Engineering Toolkit
-3. Player Parser ← **you are here**
-4. Roster Viewer
+3. Player Parser
+4. Roster Viewer ← **you are here**
 5. Roster Editor
 6. AI Editing
 7. Plugin Marketplace

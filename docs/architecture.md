@@ -3,7 +3,7 @@
 ## Goals
 
 NBA 2K14 Roster Studio is a long-lived reverse-engineering and editing platform.
-Phase 3 ships a **Player Parser** on top of the Phase 1–2 inspector / RE toolkit.
+Phase 4 ships a **Roster Viewer** dock on top of the Phase 3 player parser.
 Editing APIs remain stubs and raise until Phase 5.
 
 ## Layering
@@ -11,7 +11,7 @@ Editing APIs remain stubs and raise until Phase 5.
 ```
 ┌──────────────────────────────────────────────┐
 │ GUI (PySide6)                                │
-│  MainWindow, docks, hex viewer, palette      │
+│  MainWindow, RosterDock, hex, palette        │
 └────────────────────┬─────────────────────────┘
                      │ depends on
 ┌────────────────────▼─────────────────────────┐
@@ -45,6 +45,7 @@ Editing APIs remain stubs and raise until Phase 5.
 4. **Plugins** receive a `PluginContext` with services; they must not monkey-patch core parsers.
 5. **No global mutable roster state** outside `ServiceContainer` / explicit services.
 6. **Confirmed layouts only** — construct defs require `docs/known_offsets.md` evidence.
+7. **Viewer is read-only** — Teams/Coaches tabs stay empty until parsers exist; no writes until Phase 5.
 
 ## Key types
 
@@ -60,7 +61,13 @@ Editing APIs remain stubs and raise until Phase 5.
 | `BytePattern` / `FieldHint` / `PatternSet` | Hex wildcard signature language |
 | `SignatureMatch` | Pattern hit in roster bytes |
 | `FindingPack` | Portable annotations + patterns for collaboration |
-| `Player`, `Team`, … | Domain entities (`Player` populated in Phase 3) |
+| `Player`, `Team`, … | Domain entities (`Player` shown in RosterDock) |
+
+## Roster Viewer flow
+
+1. Open / Analyze → `PlayerService.try_parse`
+2. `RosterDock.set_result(PlayerParseResult)` fills the Players grid
+3. Double-click → `HexViewer.select_range(raw_offset, raw_length)`
 
 ## Dependency injection
 
